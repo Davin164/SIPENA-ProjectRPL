@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
-  FileCheck2,
   FileSearch,
   FileText,
   FolderArchive,
@@ -208,7 +207,7 @@ export default function LandingPage() {
   const [verifyInput, setVerifyInput] = useState('33333333-3333-4333-8333-333333333333');
   const [openFaq, setOpenFaq] = useState<number>(0);
 
-  const featuredSubmission = SAMPLE_SUBMISSIONS[0];
+  const featuredSubmission = SAMPLE_SUBMISSIONS[0]!;
   const publicAgendaItems = SAMPLE_SUBMISSIONS.filter(
     (s) => s.status === 'DISETUJUI' || s.status === 'PELAKSANAAN' || s.status === 'REVIEW_DEKANAT',
   ).slice(0, 3);

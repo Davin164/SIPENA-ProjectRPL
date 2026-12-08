@@ -30,7 +30,7 @@ export default function UploadLpjSpjPage() {
   const submission =
     SAMPLE_SUBMISSIONS.find((s) => s.id === params.id) ??
     SAMPLE_SUBMISSIONS.find((s) => s.status === 'PELAKSANAAN') ??
-    SAMPLE_SUBMISSIONS[6];
+    SAMPLE_SUBMISSIONS[6]!;
 
   const [preCompletionLocked, setPreCompletionLocked] = useState(false);
   const [notes, setNotes] = useState(

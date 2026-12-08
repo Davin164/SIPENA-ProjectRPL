@@ -37,7 +37,7 @@ export default function ReviewerWorkspacePage() {
   const { role, user } = useRolePreview();
 
   const submission =
-    SAMPLE_SUBMISSIONS.find((s) => s.id === params.id) ?? SAMPLE_SUBMISSIONS[4];
+    SAMPLE_SUBMISSIONS.find((s) => s.id === params.id) ?? SAMPLE_SUBMISSIONS[4]!;
 
   const [decision, setDecision] = useState<'APPROVE' | 'REVISE'>('APPROVE');
   const [hasSignedThisStage, setHasSignedThisStage] = useState(false);

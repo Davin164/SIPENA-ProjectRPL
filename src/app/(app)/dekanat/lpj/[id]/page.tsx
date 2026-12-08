@@ -27,7 +27,7 @@ export default function DekanatLpjVerifyDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const submission =
-    SAMPLE_SUBMISSIONS.find((s) => s.id === params.id) ?? SAMPLE_SUBMISSIONS[5];
+    SAMPLE_SUBMISSIONS.find((s) => s.id === params.id) ?? SAMPLE_SUBMISSIONS[5]!;
 
   const [activeDoc, setActiveDoc] = useState<'LPJ' | 'SPJ'>('LPJ');
   const [decision, setDecision] = useState<'ARCHIVE' | 'REVISE'>('ARCHIVE');

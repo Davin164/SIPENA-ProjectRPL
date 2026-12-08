@@ -302,8 +302,10 @@ export function VenueSlotPicker({
             type="button"
             onClick={() => {
               const demoConflict = SAMPLE_VENUE_SLOTS[0];
-              setRequestedLabel('09.00 – 11.00 WIB');
-              setConflictSlot(demoConflict);
+              if (demoConflict) {
+                setRequestedLabel('09.00 – 11.00 WIB');
+                setConflictSlot(demoConflict);
+              }
             }}
             className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
           >

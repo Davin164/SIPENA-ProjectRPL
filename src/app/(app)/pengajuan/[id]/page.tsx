@@ -37,7 +37,7 @@ import { previewToastMessage } from '@/lib/utils';
 export default function SubmissionDetailPage() {
   const params = useParams<{ id: string }>();
   const submission =
-    SAMPLE_SUBMISSIONS.find((s) => s.id === params.id) ?? SAMPLE_SUBMISSIONS[0];
+    SAMPLE_SUBMISSIONS.find((s) => s.id === params.id) ?? SAMPLE_SUBMISSIONS[0]!;
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const lastSignature = submission.signatures[submission.signatures.length - 1];

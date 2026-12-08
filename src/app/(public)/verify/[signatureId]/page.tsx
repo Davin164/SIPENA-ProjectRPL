@@ -28,8 +28,9 @@ export default function VerifySignatureDetailPage() {
   const signatureId = decodeURIComponent(params.signatureId ?? '');
 
   // Find matching signature across sample data
-  let matchedSubmission = SAMPLE_SUBMISSIONS[0];
-  let matchedSignature = SAMPLE_SUBMISSIONS[0].signatures.find((s) => s.id === signatureId);
+  const defaultSubmission = SAMPLE_SUBMISSIONS[0]!;
+  let matchedSubmission = defaultSubmission;
+  let matchedSignature = defaultSubmission.signatures.find((s) => s.id === signatureId);
 
   if (!matchedSignature) {
     for (const sub of SAMPLE_SUBMISSIONS) {
@@ -43,8 +44,8 @@ export default function VerifySignatureDetailPage() {
   }
 
   const isNotFound = !matchedSignature && signatureId.toLowerCase().includes('invalid');
-  const activeSignature = matchedSignature ?? SAMPLE_SUBMISSIONS[0].signatures[2];
-  const activeSubmission = matchedSignature ? matchedSubmission : SAMPLE_SUBMISSIONS[0];
+  const activeSignature = matchedSignature ?? defaultSubmission.signatures[2]!;
+  const activeSubmission = matchedSignature ? matchedSubmission : defaultSubmission;
 
   // Interactive UI-only PDF hash comparison preview state
   const [checkResult, setCheckResult] = useState<'IDLE' | 'MATCH' | 'MISMATCH'>('IDLE');

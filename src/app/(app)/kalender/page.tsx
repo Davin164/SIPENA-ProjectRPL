@@ -55,7 +55,7 @@ export default function CalendarPage() {
   const [blockOpen, setBlockOpen] = useState(false);
 
   // Dekanat block form UI state
-  const [blockVenueId, setBlockVenueId] = useState(SAMPLE_VENUES[0].id);
+  const [blockVenueId, setBlockVenueId] = useState(SAMPLE_VENUES[0]!.id);
   const [blockDate, setBlockDate] = useState('2026-12-22');
   const [blockStart, setBlockStart] = useState('08');
   const [blockEnd, setBlockEnd] = useState('16');
@@ -81,7 +81,7 @@ export default function CalendarPage() {
 
   const handleAddBlock = (e: React.FormEvent) => {
     e.preventDefault();
-    const venue = SAMPLE_VENUES.find((v) => v.id === blockVenueId) ?? SAMPLE_VENUES[0];
+    const venue = SAMPLE_VENUES.find((v) => v.id === blockVenueId) ?? SAMPLE_VENUES[0]!;
     const newSlot: SampleVenueSlot = {
       id: `block-${Date.now()}`,
       venueId: venue.id,
