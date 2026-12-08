@@ -989,3 +989,249 @@ export const SAMPLE_VENUE_USAGE = [
   { name: 'Lab RPL', count: 7 },
   { name: 'Lap. Fasilkom', count: 4 },
 ];
+
+export type PublicEventPhase = 'ONGOING' | 'UPCOMING' | 'PAST';
+
+export interface PublicCampusEvent {
+  id: string;
+  code: string;
+  title: string;
+  summary: string;
+  category: string;
+  organizationShort: string;
+  organizationName: string;
+  phase: PublicEventPhase;
+  dayNumber: string;
+  monthShort: string;
+  year: string;
+  dateLabel: string;
+  timeLabel: string;
+  venueName: string;
+  campusArea: 'Bukit' | 'Indralaya' | 'Daring';
+  mode: 'OFFLINE' | 'HYBRID' | 'ONLINE';
+  participants: number;
+  rundown: Array<{ time: string; activity: string; pic: string }>;
+}
+
+export const PUBLIC_CAMPUS_EVENTS: PublicCampusEvent[] = [
+  {
+    id: 'pub-1',
+    code: 'EVT-2026-0011',
+    title: 'Workshop Cloud Native & Docker Fundamental',
+    summary:
+      'Praktik langsung containerization aplikasi web, Docker Compose, dan deployment modern untuk mahasiswa Fasilkom.',
+    category: 'Workshop',
+    organizationShort: 'HMIF',
+    organizationName: 'Himpunan Mahasiswa Informatika (HMIF)',
+    phase: 'ONGOING',
+    dayNumber: '08',
+    monthShort: 'DES',
+    year: '2026',
+    dateLabel: 'Selasa, 8 Des 2026',
+    timeLabel: '09.00 – 15.00 WIB',
+    venueName: 'Laboratorium Rekayasa Perangkat Lunak',
+    campusArea: 'Indralaya',
+    mode: 'OFFLINE',
+    participants: 45,
+    rundown: [
+      { time: '09.00 – 10.30', activity: 'Pengenalan Container & Arsitektur Docker', pic: 'Pemateri HMIF' },
+      { time: '10.30 – 12.00', activity: 'Hands-on Dockerfile & Multi-stage Build', pic: 'Asisten Lab' },
+      { time: '13.00 – 15.00', activity: 'Deploy Stack dengan Docker Compose', pic: 'Divisi Akademik' },
+    ],
+  },
+  {
+    id: 'pub-2',
+    code: 'EVT-2026-0012',
+    title: 'Pameran Karya Mahasiswa & Bazar Teknologi Fasilkom',
+    summary:
+      'Showcase proyek perangkat lunak, prototipe IoT, dan stan kewirausahaan mahasiswa lintas program studi.',
+    category: 'Pameran',
+    organizationShort: 'BEM',
+    organizationName: 'BEM KM Fakultas Ilmu Komputer Unsri',
+    phase: 'ONGOING',
+    dayNumber: '08',
+    monthShort: 'DES',
+    year: '2026',
+    dateLabel: 'Selasa, 8 Des 2026',
+    timeLabel: '08.30 – 16.30 WIB',
+    venueName: 'Halaman & Area Terbuka Fasilkom',
+    campusArea: 'Bukit',
+    mode: 'OFFLINE',
+    participants: 320,
+    rundown: [
+      { time: '08.30 – 09.30', activity: 'Pembukaan Pameran & Kunjungan Dekanat', pic: 'BEM Fasilkom' },
+      { time: '09.30 – 15.30', activity: 'Demo Karya & Penilaian Juri', pic: 'Divisi Acara' },
+      { time: '15.30 – 16.30', activity: 'Pengumuman Karya Terbaik & Penutupan', pic: 'MC' },
+    ],
+  },
+  {
+    id: 'pub-3',
+    code: 'EVT-2026-0014',
+    title: 'Seminar Nasional Rekayasa Perangkat Lunak 2026',
+    summary:
+      'Diskusi panel bersama praktisi industri membahas arsitektur sistem skala besar, AI engineering, dan karier rekayasa perangkat lunak.',
+    category: 'Seminar',
+    organizationShort: 'HIMSI',
+    organizationName: 'Himpunan Mahasiswa Sistem Informasi (HIMSI)',
+    phase: 'UPCOMING',
+    dayNumber: '18',
+    monthShort: 'DES',
+    year: '2026',
+    dateLabel: 'Jumat, 18 Des 2026',
+    timeLabel: '08.00 – 12.00 WIB',
+    venueName: 'Aula Utama Fasilkom Bukit',
+    campusArea: 'Bukit',
+    mode: 'HYBRID',
+    participants: 220,
+    rundown: [
+      { time: '08.00 – 08.30', activity: 'Registrasi Peserta & Pembukaan', pic: 'Divisi Acara' },
+      { time: '08.30 – 09.00', activity: 'Sambutan Dekan & Ketua HIMSI', pic: 'Protokoler' },
+      { time: '09.00 – 11.15', activity: 'Sesi Materi Utama & Diskusi Panel', pic: 'Moderator' },
+      { time: '11.15 – 12.00', activity: 'Tanya Jawab & Penutupan', pic: 'Divisi Acara' },
+    ],
+  },
+  {
+    id: 'pub-4',
+    code: 'EVT-2026-0013',
+    title: 'Competitive Programming Bootcamp',
+    summary:
+      'Latihan intensif algoritma graf, dynamic programming, dan simulasi kontes persiapan GEMASTIK 2027.',
+    category: 'Pelatihan',
+    organizationShort: 'HMIF',
+    organizationName: 'Himpunan Mahasiswa Informatika (HMIF)',
+    phase: 'UPCOMING',
+    dayNumber: '18',
+    monthShort: 'DES',
+    year: '2026',
+    dateLabel: 'Jumat, 18 Des 2026',
+    timeLabel: '14.00 – 18.00 WIB',
+    venueName: 'Laboratorium Rekayasa Perangkat Lunak',
+    campusArea: 'Indralaya',
+    mode: 'OFFLINE',
+    participants: 40,
+    rundown: [
+      { time: '14.00 – 15.30', activity: 'Bedah Materi Graph & DP', pic: 'Coach CP' },
+      { time: '15.30 – 17.30', activity: 'Simulasi Kontes 2 Jam', pic: 'Panitia' },
+      { time: '17.30 – 18.00', activity: 'Pembahasan Editorial Soal', pic: 'Coach CP' },
+    ],
+  },
+  {
+    id: 'pub-5',
+    code: 'EVT-2026-0017',
+    title: 'Pelatihan Dasar Robotika & Mikrokontroler ESP32',
+    summary:
+      'Pelatihan perakitan sensor ultrasonik dan kontrol perangkat IoT berbasis ESP32 bagi anggota baru UKM.',
+    category: 'Pelatihan',
+    organizationShort: 'ROBOTIKA',
+    organizationName: 'UKM Robotika & IoT Fasilkom',
+    phase: 'UPCOMING',
+    dayNumber: '20',
+    monthShort: 'DES',
+    year: '2026',
+    dateLabel: 'Minggu, 20 Des 2026',
+    timeLabel: '10.00 – 13.00 WIB',
+    venueName: 'Ruang Seminar Lantai 2',
+    campusArea: 'Bukit',
+    mode: 'OFFLINE',
+    participants: 60,
+    rundown: [
+      { time: '10.00 – 10.30', activity: 'Pengenalan Komponen ESP32', pic: 'Mentor IoT' },
+      { time: '10.30 – 12.30', activity: 'Perakitan Sensor & Coding', pic: 'Asisten Lab' },
+      { time: '12.30 – 13.00', activity: 'Uji Coba Rangkaian', pic: 'Ketua UKM' },
+    ],
+  },
+  {
+    id: 'pub-6',
+    code: 'EVT-2026-0016',
+    title: 'Fasilkom Career & Internship Fair 2027',
+    summary:
+      'Pameran karier, bedah CV, dan sosialisasi program magang bersama perusahaan teknologi mitra.',
+    category: 'Expo',
+    organizationShort: 'HIMSI',
+    organizationName: 'Himpunan Mahasiswa Sistem Informasi (HIMSI)',
+    phase: 'UPCOMING',
+    dayNumber: '16',
+    monthShort: 'JAN',
+    year: '2027',
+    dateLabel: 'Sabtu, 16 Jan 2027',
+    timeLabel: '08.30 – 16.00 WIB',
+    venueName: 'Halaman & Area Terbuka Fasilkom',
+    campusArea: 'Bukit',
+    mode: 'OFFLINE',
+    participants: 350,
+    rundown: [
+      { time: '08.30 – 09.30', activity: 'Pembukaan & Keynote Industri', pic: 'Divisi Acara' },
+      { time: '09.30 – 15.00', activity: 'Kunjungan Booth & CV Review', pic: 'Divisi Humas' },
+      { time: '15.00 – 16.00', activity: 'Penutupan', pic: 'Divisi Acara' },
+    ],
+  },
+  {
+    id: 'pub-7',
+    code: 'EVT-2026-0009',
+    title: 'Kuliah Umum Keamanan Siber & Etika AI',
+    summary:
+      'Kuliah umum mengenai perlindungan data, kesadaran keamanan informasi, dan pemanfaatan AI secara etis di lingkungan akademik.',
+    category: 'Kuliah Umum',
+    organizationShort: 'HIMSI',
+    organizationName: 'Himpunan Mahasiswa Sistem Informasi (HIMSI)',
+    phase: 'PAST',
+    dayNumber: '25',
+    monthShort: 'NOV',
+    year: '2026',
+    dateLabel: 'Rabu, 25 Nov 2026',
+    timeLabel: '09.00 – 12.00 WIB',
+    venueName: 'Auditorium Fasilkom Indralaya',
+    campusArea: 'Indralaya',
+    mode: 'OFFLINE',
+    participants: 180,
+    rundown: [
+      { time: '09.00 – 11.30', activity: 'Pemaparan Narasumber & Studi Kasus', pic: 'HIMSI' },
+      { time: '11.30 – 12.00', activity: 'Diskusi & Penyerahan Sertifikat', pic: 'Divisi Acara' },
+    ],
+  },
+  {
+    id: 'pub-8',
+    code: 'EVT-2026-0005',
+    title: 'Pelatihan Git & Kolaborasi Open Source',
+    summary:
+      'Workshop dasar version control Git, branching workflow, dan pull request untuk mahasiswa angkatan 2026.',
+    category: 'Workshop',
+    organizationShort: 'HIMSI',
+    organizationName: 'Himpunan Mahasiswa Sistem Informasi (HIMSI)',
+    phase: 'PAST',
+    dayNumber: '14',
+    monthShort: 'NOV',
+    year: '2026',
+    dateLabel: 'Sabtu, 14 Nov 2026',
+    timeLabel: '09.00 – 11.30 WIB',
+    venueName: 'Daring (Google Meet)',
+    campusArea: 'Daring',
+    mode: 'ONLINE',
+    participants: 75,
+    rundown: [{ time: '09.00 – 11.30', activity: 'Praktik Git & GitHub Flow', pic: 'HIMSI' }],
+  },
+  {
+    id: 'pub-9',
+    code: 'EVT-2026-0002',
+    title: 'Pengenalan ORMAWA & UKM Fasilkom 2026',
+    summary:
+      'Rangkaian pengenalan seluruh himpunan mahasiswa, UKM, dan komunitas minat bakat bagi mahasiswa baru Fasilkom Unsri.',
+    category: 'Kemahasiswaan',
+    organizationShort: 'BEM',
+    organizationName: 'BEM KM Fakultas Ilmu Komputer Unsri',
+    phase: 'PAST',
+    dayNumber: '12',
+    monthShort: 'SEP',
+    year: '2026',
+    dateLabel: 'Sabtu, 12 Sep 2026',
+    timeLabel: '08.00 – 15.00 WIB',
+    venueName: 'Auditorium Fasilkom Indralaya',
+    campusArea: 'Indralaya',
+    mode: 'OFFLINE',
+    participants: 420,
+    rundown: [
+      { time: '08.00 – 11.30', activity: 'Presentasi Profil ORMAWA & UKM', pic: 'BEM' },
+      { time: '13.00 – 15.00', activity: 'Open Recruitment & Kunjungan Stand', pic: 'Seluruh ORMAWA' },
+    ],
+  },
+];
