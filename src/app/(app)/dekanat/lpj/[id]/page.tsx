@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { useRolePreview } from '@/components/providers/role-preview-provider';
 import { PdfPreviewPane } from '@/components/shared/pdf-preview-pane';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
@@ -21,11 +22,12 @@ import { Label, Textarea } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/toggle-controls';
 import { SAMPLE_SUBMISSIONS } from '@/lib/sample-data';
 import { SYSTEM_MESSAGES } from '@/lib/status';
-import { cn, previewToastMessage } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 export default function DekanatLpjVerifyDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const { backendConfigured, isAuthenticated } = useRolePreview();
   const submission =
     SAMPLE_SUBMISSIONS.find((s) => s.id === params.id) ?? SAMPLE_SUBMISSIONS[5]!;
 
@@ -44,7 +46,7 @@ export default function DekanatLpjVerifyDetailPage() {
       ? lpjDoc?.fileName ?? 'LPJ-Kegiatan-2026.pdf'
       : spjDoc?.fileName ?? 'SPJ-Keuangan-2026.pdf';
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setErrorMsg(null);
     if (decision === 'REVISE' && !notes.trim()) {
       setErrorMsg(SYSTEM_MESSAGES.REVISION_NOTES_REQUIRED);
@@ -55,12 +57,27 @@ export default function DekanatLpjVerifyDetailPage() {
       setErrorMsg('Pastikan seluruh kelengkapan LPJ, SPJ, dan dokumentasi telah dicentang.');
       return;
     }
+    if (backendConfigured && isAuthenticated) {
+      const res = await fetch(`/api/submissions/${params.id}/lpj/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          decision,
+          notes: notes.trim(),
+          checklistComplete: checkLpj && checkSpj && checkDocs,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error ?? 'Gagal memproses verifikasi LPJ/SPJ');
+        toast.error(data.error ?? 'Gagal memproses verifikasi LPJ/SPJ');
+        return;
+      }
+    }
     toast.success(
-      previewToastMessage(
-        decision === 'ARCHIVE'
-          ? 'LPJ/SPJ disetujui dan kegiatan diarsipkan (SELESAI_ARSIP)'
-          : 'Permintaan revisi LPJ/SPJ dikirim ke ORMAWA',
-      ),
+      decision === 'ARCHIVE'
+        ? 'LPJ/SPJ disetujui dan kegiatan diarsipkan (SELESAI_ARSIP)'
+        : 'Permintaan revisi LPJ/SPJ dikirim ke ORMAWA',
     );
     router.push('/dekanat/lpj');
   };

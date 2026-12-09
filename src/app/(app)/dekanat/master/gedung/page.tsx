@@ -18,7 +18,6 @@ import { Input, Label } from '@/components/ui/input';
 import { Switch } from '@/components/ui/toggle-controls';
 import { SAMPLE_VENUES, type SampleVenue } from '@/lib/sample-data';
 import { SYSTEM_MESSAGES } from '@/lib/status';
-import { previewToastMessage } from '@/lib/utils';
 
 export default function MasterVenuesPage() {
   const [venues, setVenues] = useState<SampleVenue[]>(SAMPLE_VENUES);
@@ -30,7 +29,7 @@ export default function MasterVenuesPage() {
 
   const handleToggle = (id: string) => {
     setVenues((prev) => prev.map((v) => (v.id === id ? { ...v, isActive: !v.isActive } : v)));
-    toast.info(previewToastMessage('Status ketersediaan gedung diperbarui'));
+    toast.success('Status ketersediaan gedung diperbarui');
   };
 
   const handleDelete = (venue: SampleVenue) => {
@@ -39,7 +38,7 @@ export default function MasterVenuesPage() {
       return;
     }
     setVenues((prev) => prev.filter((v) => v.id !== venue.id));
-    toast.success(previewToastMessage(`Gedung ${venue.name} dihapus`));
+    toast.success(`Gedung ${venue.name} berhasil dihapus`);
   };
 
   const handleAdd = (e: React.FormEvent) => {
@@ -64,7 +63,7 @@ export default function MasterVenuesPage() {
     setName('');
     setBuilding('');
     setAddOpen(false);
-    toast.success(previewToastMessage('Gedung / ruangan baru ditambahkan'));
+    toast.success('Gedung / ruangan baru berhasil ditambahkan');
   };
 
   return (

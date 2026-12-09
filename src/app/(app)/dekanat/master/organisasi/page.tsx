@@ -25,7 +25,6 @@ import { Input, Label, SelectField } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SAMPLE_ORGANIZATIONS } from '@/lib/sample-data';
 import { SYSTEM_MESSAGES } from '@/lib/status';
-import { previewToastMessage } from '@/lib/utils';
 
 type OrgItem = {
   id: string;
@@ -57,7 +56,7 @@ export default function MasterOrganizationsPage() {
       return;
     }
     setOrgs((prev) => prev.filter((o) => o.id !== org.id));
-    toast.success(previewToastMessage(`Organisasi ${org.shortName} dihapus`));
+    toast.success(`Organisasi ${org.shortName} berhasil dihapus`);
   };
 
   const handleToggleActive = (org: OrgItem) => {
@@ -66,9 +65,7 @@ export default function MasterOrganizationsPage() {
       prev.map((o) => (o.id === org.id ? { ...o, status: nextStatus } : o)),
     );
     toast.info(
-      previewToastMessage(
-        `${org.shortName} diubah menjadi ${nextStatus === 'ACTIVE' ? 'Aktif' : 'Nonaktif'}`,
-      ),
+      `${org.shortName} diubah menjadi ${nextStatus === 'ACTIVE' ? 'Aktif' : 'Nonaktif'}`,
     );
   };
 
@@ -81,11 +78,7 @@ export default function MasterOrganizationsPage() {
           : o,
       ),
     );
-    toast.success(
-      previewToastMessage(
-        `Dosen Pembina untuk ${assignOrg.shortName} ditetapkan (${selectedPembina})`,
-      ),
-    );
+    toast.success(`Dosen Pembina untuk ${assignOrg.shortName} ditetapkan (${selectedPembina})`);
     setAssignOrg(null);
   };
 
@@ -111,7 +104,7 @@ export default function MasterOrganizationsPage() {
     setNewShort('');
     setNewEmail('');
     setAddOpen(false);
-    toast.success(previewToastMessage('Organisasi baru ditambahkan'));
+    toast.success('Organisasi baru berhasil ditambahkan');
   };
 
   return (

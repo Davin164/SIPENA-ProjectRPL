@@ -1,8 +1,9 @@
 'use client';
 
 import { LockKeyhole, Plus, RefreshCw, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { useRolePreview } from '@/components/providers/role-preview-provider';
 import { PageHeader } from '@/components/shared/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,7 +20,7 @@ import { Input, Label, SelectField } from '@/components/ui/input';
 import { Switch } from '@/components/ui/toggle-controls';
 import { SAMPLE_ORGANIZATIONS, SAMPLE_ROLE_USERS, type SampleUser } from '@/lib/sample-data';
 import { ROLE_LABELS, SYSTEM_MESSAGES, type UserRole } from '@/lib/status';
-import { cn, previewToastMessage } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 const MAX_ACCOUNTS_PER_ORMAWA = 5;
 
@@ -67,14 +68,37 @@ const INITIAL_USERS: SampleUser[] = [
 ];
 
 export default function MasterUsersPage() {
+  const { backendConfigured, isAuthenticated } = useRolePreview();
   const [users, setUsers] = useState<SampleUser[]>(INITIAL_USERS);
+  const [orgs, setOrgs] = useState<Array<{ id: string; name: string; shortName: string }>>(
+    SAMPLE_ORGANIZATIONS.filter((o) => o.status === 'ACTIVE').map((o) => ({
+      id: o.id,
+      name: o.name,
+      shortName: o.shortName,
+    })),
+  );
   const [roleFilter, setRoleFilter] = useState<'ALL' | UserRole>('ALL');
   const [addOpen, setAddOpen] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('[SET-STRONG-PRIVATE-SEED-PASSWORD]');
   const [role, setRole] = useState<UserRole>('ORMAWA');
   const [orgShort, setOrgShort] = useState('HIMSI');
   const [title, setTitle] = useState('');
+
+  useEffect(() => {
+    if (!backendConfigured || !isAuthenticated) return;
+    fetch('/api/admin/users')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.users)) setUsers(data.users);
+        if (Array.isArray(data?.organizations) && data.organizations.length > 0) {
+          setOrgs(data.organizations);
+          setOrgShort(data.organizations[0].shortName);
+        }
+      })
+      .catch(() => undefined);
+  }, [backendConfigured, isAuthenticated]);
 
   const filtered = users.filter((u) => roleFilter === 'ALL' || u.role === roleFilter);
 
@@ -82,17 +106,18 @@ export default function MasterUsersPage() {
     users.filter((u) => u.role === 'ORMAWA' && u.organizationShort === short && u.isActive).length;
 
   const selectedOrgActiveCount = countActiveByOrg(orgShort);
-  const orgSummaries = SAMPLE_ORGANIZATIONS.filter((o) => o.status === 'ACTIVE').map((o) => ({
+  const orgSummaries = orgs.map((o) => ({
     shortName: o.shortName,
     name: o.name,
     activeCount: countActiveByOrg(o.shortName),
   }));
 
-  const handleToggle = (id: string) => {
+  const handleToggle = async (id: string) => {
     const target = users.find((u) => u.id === id);
+    if (!target) return;
+    const nextActive = !target.isActive;
     if (
-      target &&
-      !target.isActive &&
+      nextActive &&
       target.role === 'ORMAWA' &&
       target.organizationShort &&
       countActiveByOrg(target.organizationShort) >= MAX_ACCOUNTS_PER_ORMAWA
@@ -102,13 +127,25 @@ export default function MasterUsersPage() {
       );
       return;
     }
-    setUsers((prev) =>
-      prev.map((u) => (u.id === id ? { ...u, isActive: !u.isActive } : u)),
-    );
-    toast.info(previewToastMessage('Status aktif pengguna diperbarui'));
+
+    if (backendConfigured && isAuthenticated) {
+      const res = await fetch('/api/admin/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, isActive: nextActive }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? 'Gagal memperbarui status pengguna');
+        return;
+      }
+    }
+
+    setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, isActive: nextActive } : u)));
+    toast.success('Status aktif pengguna berhasil diperbarui');
   };
 
-  const handleAddUser = (e: React.FormEvent) => {
+  const handleAddUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim()) {
       toast.error(SYSTEM_MESSAGES.REQUIRED_FIELD);
@@ -122,35 +159,57 @@ export default function MasterUsersPage() {
       return;
     }
 
-    const matchedOrg = SAMPLE_ORGANIZATIONS.find((o) => o.shortName === orgShort);
+    const matchedOrg = orgs.find((o) => o.shortName === orgShort);
 
-    setUsers((prev) => [
-      ...prev,
-      {
-        id: `usr-${Date.now()}`,
-        name: name.trim(),
-        email: email.trim(),
-        role,
-        organizationName: role === 'ORMAWA' ? matchedOrg?.name : undefined,
-        organizationShort: role === 'ORMAWA' ? orgShort : undefined,
-        positionTitle:
-          title.trim() ||
-          (role === 'ORMAWA' ? `Pengurus Inti ${orgShort} (2026/2027)` : ROLE_LABELS[role].name),
-        phone: '0812-0000-0000',
-        hasSignatureSpecimen: false,
-        isActive: true,
-      },
-    ]);
+    if (backendConfigured && isAuthenticated) {
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          role,
+          organizationId: role === 'ORMAWA' ? matchedOrg?.id : null,
+          positionTitle:
+            title.trim() ||
+            (role === 'ORMAWA' ? `Pengurus Inti ${orgShort} (2026/2027)` : ROLE_LABELS[role].name),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? 'Gagal membuat akun pengguna');
+        return;
+      }
+      if (data.user) setUsers((prev) => [data.user, ...prev]);
+    } else {
+      setUsers((prev) => [
+        ...prev,
+        {
+          id: `usr-${Date.now()}`,
+          name: name.trim(),
+          email: email.trim(),
+          role,
+          organizationName: role === 'ORMAWA' ? matchedOrg?.name : undefined,
+          organizationShort: role === 'ORMAWA' ? orgShort : undefined,
+          positionTitle:
+            title.trim() ||
+            (role === 'ORMAWA' ? `Pengurus Inti ${orgShort} (2026/2027)` : ROLE_LABELS[role].name),
+          phone: '0812-0000-0000',
+          hasSignatureSpecimen: role !== 'ORMAWA',
+          isActive: true,
+        },
+      ]);
+    }
+
     setName('');
     setEmail('');
     setTitle('');
     setAddOpen(false);
     toast.success(
-      previewToastMessage(
-        role === 'ORMAWA'
-          ? `Akun pengurus ${orgShort} ditambahkan oleh Superadmin Kampus`
-          : 'Akun pengguna baru ditambahkan',
-      ),
+      role === 'ORMAWA'
+        ? `Akun pengurus ${orgShort} berhasil diterbitkan oleh Superadmin Kampus`
+        : 'Akun pengguna baru berhasil diterbitkan',
     );
   };
 
@@ -298,7 +357,7 @@ export default function MasterUsersPage() {
               (maks. {MAX_ACCOUNTS_PER_ORMAWA} akun aktif/organisasi) dan akun penelaah.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleAddUser} className="space-y-3.5">
+          <form onSubmit={(e) => void handleAddUser(e)} className="space-y-3.5">
             <div className="space-y-1">
               <Label required>Nama Lengkap &amp; Gelar</Label>
               <Input
@@ -307,14 +366,25 @@ export default function MasterUsersPage() {
                 placeholder="Contoh: Ketua Umum / Dosen Pembina"
               />
             </div>
-            <div className="space-y-1">
-              <Label required>Email Institusi</Label>
-              <Input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="nama@fasilkom.unsri.ac.id"
-              />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label required>Email Institusi</Label>
+                <Input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nama@fasilkom.unsri.ac.id"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label required>Kata Sandi Awal</Label>
+                <Input
+                  type="text"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Minimal 8 karakter"
+                />
+              </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">

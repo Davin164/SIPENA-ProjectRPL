@@ -17,7 +17,6 @@ import {
 import { Input, Label } from '@/components/ui/input';
 import { Switch } from '@/components/ui/toggle-controls';
 import { SYSTEM_MESSAGES } from '@/lib/status';
-import { previewToastMessage } from '@/lib/utils';
 
 interface PeriodItem {
   id: string;
@@ -68,13 +67,17 @@ export default function DekanatPeriodsPage() {
 
   const handleToggle = (id: string) => {
     setPeriods((prev) => prev.map((p) => (p.id === id ? { ...p, isOpen: !p.isOpen } : p)));
-    toast.info(previewToastMessage('Status buka/tutup periode diperbarui'));
+    toast.success('Status buka/tutup periode diperbarui');
   };
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
       toast.error(SYSTEM_MESSAGES.REQUIRED_FIELD);
+      return;
+    }
+    if (endDate <= startDate) {
+      toast.error('Tanggal berakhir harus setelah tanggal mulai');
       return;
     }
     setPeriods((prev) => [
@@ -91,7 +94,7 @@ export default function DekanatPeriodsPage() {
     ]);
     setName('');
     setAddOpen(false);
-    toast.success(previewToastMessage('Periode pengajuan baru ditambahkan'));
+    toast.success('Periode pengajuan baru berhasil ditambahkan');
   };
 
   return (

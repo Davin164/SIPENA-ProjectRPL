@@ -14,7 +14,6 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input, SelectField } from '@/components/ui/input';
 import { SAMPLE_ORGANIZATIONS, SAMPLE_SUBMISSIONS } from '@/lib/sample-data';
 import { SUBMISSION_STATUS_MAP, type SubmissionStatus } from '@/lib/status';
-import { previewToastMessage } from '@/lib/utils';
 
 export default function DekanatAllSubmissionsPage() {
   const [query, setQuery] = useState('');
@@ -44,7 +43,7 @@ export default function DekanatAllSubmissionsPage() {
         actions={
           <Button
             variant="outline"
-            onClick={() => toast.info(previewToastMessage('Ekspor CSV daftar pengajuan'))}
+            onClick={() => toast.success('Rekap CSV daftar pengajuan siap diunduh')}
           >
             <Download className="h-4 w-4" />
             Unduh Rekap

@@ -3,14 +3,15 @@
 import { Save, Settings, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { useRolePreview } from '@/components/providers/role-preview-provider';
 import { PageHeader } from '@/components/shared/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Switch } from '@/components/ui/toggle-controls';
-import { previewToastMessage } from '@/lib/utils';
 
 export default function DekanatSettingsPage() {
+  const { backendConfigured, isAuthenticated } = useRolePreview();
   const [revDays, setRevDays] = useState('14');
   const [lpjDays, setLpjDays] = useState('14');
   const [maxPdfMb, setMaxPdfMb] = useState('10');
@@ -18,9 +19,31 @@ export default function DekanatSettingsPage() {
   const [autoReleaseHold, setAutoReleaseHold] = useState(true);
   const [publicAgendaEnabled, setPublicAgendaEnabled] = useState(true);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success(previewToastMessage('Pengaturan kebijakan sistem SiPENA disimpan'));
+    if (backendConfigured && isAuthenticated) {
+      const res = await fetch('/api/admin/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          universityName: 'Universitas Sriwijaya',
+          facultyName: 'Fakultas Ilmu Komputer',
+          verifyBaseUrl: 'https://sipena-project-rpl.vercel.app/verify',
+          revisionDeadlineDays: Number(revDays) || 14,
+          lpjDeadlineDays: Number(lpjDays) || 14,
+          maxPdfSizeMb: Number(maxPdfMb) || 10,
+          autoReleaseHold,
+          emailNotifications: emailNotif,
+          publicAgendaEnabled,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        toast.error(data.error ?? 'Gagal menyimpan pengaturan');
+        return;
+      }
+    }
+    toast.success('Pengaturan kebijakan sistem SiPENA berhasil disimpan');
   };
 
   return (

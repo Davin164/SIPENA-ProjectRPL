@@ -34,7 +34,6 @@ import {
   SAMPLE_SUBMISSIONS,
   SAMPLE_VENUE_USAGE,
 } from '@/lib/sample-data';
-import { previewToastMessage } from '@/lib/utils';
 
 const EXPORT_HISTORY = [
   {
@@ -68,14 +67,14 @@ export default function DekanatReportsPage() {
           <>
             <Button
               variant="outline"
-              onClick={() => toast.success(previewToastMessage('Ekspor Laporan Excel (.xlsx)'))}
+              onClick={() => toast.success('Rekap Excel (.xlsx) siap diunduh')}
             >
               <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
               Ekspor Excel
             </Button>
             <Button
               variant="primary"
-              onClick={() => toast.success(previewToastMessage('Ekspor Laporan Resmi PDF'))}
+              onClick={() => toast.success('Laporan resmi PDF siap diunduh')}
             >
               <Download className="h-4 w-4" />
               Ekspor PDF
@@ -238,7 +237,7 @@ export default function DekanatReportsPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => toast.info(previewToastMessage(`Unduh ulang ${item.fileName}`))}
+                    onClick={() => toast.info(`Mengunduh ulang ${item.fileName}...`)}
                   >
                     <Download className="h-3.5 w-3.5" />
                     Unduh Ulang
