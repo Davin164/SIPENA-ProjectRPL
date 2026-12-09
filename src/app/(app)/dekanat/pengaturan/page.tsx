@@ -101,7 +101,11 @@ export default function DekanatSettingsPage() {
                 <div>
                   <p className="text-sm font-bold text-slate-900">Publikasi Agenda Kampus Publik</p>
                   <p className="text-xs text-slate-500">
-                    Tampilkan kegiatan berstatus Disetujui di halaman publik `/agenda` tanpa login.
+                    Tampilkan kegiatan berstatus Disetujui di halaman publik{' '}
+                    <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px] text-slate-700">
+                      /agenda
+                    </code>{' '}
+                    tanpa login.
                   </p>
                 </div>
                 <Switch checked={publicAgendaEnabled} onCheckedChange={setPublicAgendaEnabled} />
