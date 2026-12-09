@@ -55,27 +55,23 @@ const PHASE_META: Record<
 const LANDING_FAQS = [
   {
     q: 'Apa itu SiPENA Fasilkom Unsri?',
-    a: 'SiPENA (Sistem Pemberkasan & Penjadwalan Event) adalah portal resmi Fakultas Ilmu Komputer Universitas Sriwijaya untuk mengelola pengajuan proposal kegiatan ORMAWA/UKM, peminjaman gedung anti-bentrok, pengesahan tanda tangan QR digital berjenjang (Dosen Pembina, BEM, dan Dekanat), hingga publikasi agenda kegiatan kampus.',
+    a: 'SiPENA (Sistem Pemberkasan & Penjadwalan Event) adalah portal resmi Fakultas Ilmu Komputer Universitas Sriwijaya untuk pengelolaan proposal kegiatan, penjadwalan ruangan agar tidak bentrok, serta publikasi jadwal dan poster event ORMAWA/UKM.',
   },
   {
-    q: 'Event apa saja yang ditampilkan pada halaman beranda ini?',
-    a: 'Hanya kegiatan ORMAWA/UKM yang proposalnya telah selesai disahkan oleh Dekanat dan berstatus Publish yang tampil di halaman publik. Acara yang masih berupa draft atau dalam proses revisi tidak ditampilkan ke publik.',
+    q: 'Siapa saja yang dapat menggunakan web SiPENA?',
+    a: 'Mahasiswa umum dan masyarakat kampus dapat melihat jadwal serta poster event secara langsung tanpa login. Sementara fitur pengajuan dan pengesahan kegiatan digunakan oleh akun resmi pengurus ORMAWA/UKM, Dosen Pembina, BEM, dan Dekanat.',
   },
   {
-    q: 'Bagaimana cara mendapatkan akun pengurus ORMAWA? Mengapa tidak ada tombol daftar?',
-    a: 'Demi menjaga keamanan dan privasi internal kampus, pendaftaran akun mandiri dinonaktifkan. Setiap ORMAWA/UKM dibatasi maksimal 5 akun pengurus inti aktif per periode kepengurusan. Pembuatan akun baru serta rotasi pengurus tiap tahun dilakukan langsung oleh Superadmin Kampus (Dekanat / Bagian Kemahasiswaan Fasilkom Unsri).',
+    q: 'Bagaimana cara melihat jadwal dan lokasi event ORMAWA terbaru?',
+    a: 'Seluruh kegiatan yang telah disetujui dan berstatus Publish tampil otomatis di halaman Beranda, Agenda Event, dan Galeri Poster lengkap dengan tanggal, jam, lokasi ruangan, penyelenggara, serta susunan acara.',
   },
   {
-    q: 'Bagaimana SiPENA mencegah jadwal kegiatan dan pemakaian gedung bentrok?',
-    a: 'Setiap kali ORMAWA mengajukan jadwal ruangan, SiPENA otomatis mengunci slot tanggal dan jam ruangan tersebut (status HOLD selama penelaahan dan CONFIRMED setelah disahkan Dekanat) sehingga organisasi lain tidak dapat memesan ruangan pada jam yang bertabrakan.',
+    q: 'Bagaimana cara mengikuti event yang ditampilkan di SiPENA?',
+    a: 'Klik salah satu event atau poster kegiatan untuk melihat detail waktu, tempat, mode pelaksanaan (Offline, Hybrid, atau Online), dan penyelenggaranya. Pendaftaran peserta mengikuti informasi resmi dari masing-masing ORMAWA/UKM penyelenggara.',
   },
   {
-    q: 'Bagaimana cara memeriksa keaslian proposal atau surat yang memiliki QR Code SiPENA?',
-    a: 'Pindai QR Code pada Lembar Pengesahan Digital menggunakan kamera ponsel, atau buka menu Verifikasi Dokumen di bagian atas halaman lalu masukkan ID Tanda Tangan (UUID). Anda juga dapat mengunggah salinan berkas PDF untuk mencocokkan sidik jari kriptografi SHA-256.',
-  },
-  {
-    q: 'Apakah mahasiswa umum harus login untuk melihat jadwal dan poster acara?',
-    a: 'Tidak perlu. Seluruh informasi event berstatus Publish, poster kegiatan, halaman Agenda Event, serta portal Verifikasi Dokumen QR dapat diakses secara terbuka tanpa login.',
+    q: 'Bagaimana cara mengecek keaslian dokumen yang dikeluarkan SiPENA?',
+    a: 'Pindai QR Code pada Lembar Pengesahan dokumen menggunakan kamera ponsel, atau buka menu Verifikasi Dokumen lalu masukkan kode ID tanda tangan untuk melihat detail pengesahan resminya.',
   },
 ];
 
@@ -93,7 +89,7 @@ export default function LandingPage() {
   );
 
   const posterEvents = useMemo(
-    () => publishedEvents.filter((e) => e.phase === 'ONGOING' || e.phase === 'UPCOMING'),
+    () => publishedEvents.filter((e) => e.phase === 'ONGOING' || e.phase === 'UPCOMING').slice(0, 3),
     [publishedEvents],
   );
 
@@ -414,6 +410,13 @@ export default function LandingPage() {
                 memperbesar dan melihat detail lengkap.
               </p>
             </div>
+            <Link
+              href="/poster"
+              className="inline-flex items-center gap-1 text-sm font-semibold text-[#1E3A8A] hover:underline"
+            >
+              Lihat Semua Poster ({publishedEvents.length})
+              <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
 
           <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -491,6 +494,15 @@ export default function LandingPage() {
                 </button>
               );
             })}
+          </div>
+
+          <div className="mt-8 flex justify-center">
+            <Button variant="outline" size="lg" asChild>
+              <Link href="/poster">
+                See More Poster ({publishedEvents.length} Event Terpublikasi)
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
           </div>
         </div>
       </section>
