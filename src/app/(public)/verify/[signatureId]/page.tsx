@@ -10,24 +10,41 @@ import {
   CheckCircle2,
   FileCheck2,
   FileWarning,
-  QrCode,
   ShieldCheck,
   Stamp,
   UploadCloud,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { HashText } from '@/components/shared/hash-text';
+import { QrCodeImage } from '@/components/shared/qr-signature-stamp';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { SAMPLE_SUBMISSIONS } from '@/lib/sample-data';
 
+const GENERATED_PREVIEW_ID_REGEX = /^33333333-3333-4333-8333-[0-9a-f]{12}$/i;
+
+async function computeFileSha256(file: File): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
 export default function VerifySignatureDetailPage() {
   const params = useParams<{ signatureId: string }>();
-  const signatureId = decodeURIComponent(params.signatureId ?? '');
+  const signatureId = decodeURIComponent(params.signatureId ?? '').trim();
 
-  // Find matching signature across sample data
+  const [origin, setOrigin] = useState('https://sipena-project-rpl.vercel.app');
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.origin) {
+      setOrigin(window.location.origin);
+    }
+  }, []);
+
+  // Search exact signature match across sample data
   const defaultSubmission = SAMPLE_SUBMISSIONS[0]!;
   let matchedSubmission = defaultSubmission;
   let matchedSignature = defaultSubmission.signatures.find((s) => s.id === signatureId);
@@ -43,25 +60,37 @@ export default function VerifySignatureDetailPage() {
     }
   }
 
-  const isNotFound = !matchedSignature && signatureId.toLowerCase().includes('invalid');
-  const activeSignature = matchedSignature ?? defaultSubmission.signatures[2]!;
-  const activeSubmission = matchedSignature ? matchedSubmission : defaultSubmission;
+  // Also recognize dynamically generated preview QR tokens from /profil & /telaah/[id]
+  const isGeneratedPreviewId = !matchedSignature && GENERATED_PREVIEW_ID_REGEX.test(signatureId);
+  const isNotFound = !matchedSignature && !isGeneratedPreviewId;
 
-  // Interactive UI-only PDF hash comparison preview state
+  const activeSignature = matchedSignature ?? {
+    ...defaultSubmission.signatures[2]!,
+    id: signatureId,
+  };
+  const activeSubmission = matchedSignature ? matchedSubmission : defaultSubmission;
+  const fullVerifyUrl = `${origin}/verify/${encodeURIComponent(activeSignature.id)}`;
+
+  // Real client-side SHA-256 verification + demo quick triggers
   const [checkResult, setCheckResult] = useState<'IDLE' | 'MATCH' | 'MISMATCH'>('IDLE');
   const [uploadedName, setUploadedName] = useState<string | null>(null);
+  const [computedHash, setComputedHash] = useState<string | null>(null);
 
-  const handleSimulatedFileCheck = (file?: File) => {
+  const handleFileCheck = async (file?: File) => {
     if (!file) return;
     if (!file.name.toLowerCase().endsWith('.pdf')) {
       toast.error('Berkas harus berformat PDF');
       return;
     }
     setUploadedName(file.name);
-    // Pure UI preview: files containing "edit" or "ubah" simulate mismatch, otherwise match
-    const looksTampered =
-      file.name.toLowerCase().includes('edit') || file.name.toLowerCase().includes('ubah');
-    setCheckResult(looksTampered ? 'MISMATCH' : 'MATCH');
+    try {
+      const sha = await computeFileSha256(file);
+      setComputedHash(sha);
+      const isExactHashMatch = sha.toLowerCase() === activeSignature.sha256.toLowerCase();
+      setCheckResult(isExactHashMatch ? 'MATCH' : 'MISMATCH');
+    } catch {
+      toast.error('Gagal menghitung hash SHA-256 berkas di browser');
+    }
   };
 
   if (isNotFound) {
@@ -76,10 +105,10 @@ export default function VerifySignatureDetailPage() {
               Tanda Tangan Digital Tidak Ditemukan
             </h1>
             <p className="mt-2 text-sm text-red-700">
-              ID <span className="font-mono font-semibold">{signatureId}</span> tidak terdaftar pada
-              registri pengesahan digital SiPENA Fasilkom Unsri.
+              ID <span className="font-mono font-semibold">{signatureId || '(kosong)'}</span> tidak
+              terdaftar pada registri pengesahan digital SiPENA Fasilkom Unsri.
             </p>
-            <div className="mt-6 flex justify-center gap-3">
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Button variant="outline" asChild>
                 <Link href="/verifikasi">
                   <ArrowLeft className="h-4 w-4" />
@@ -130,11 +159,13 @@ export default function VerifySignatureDetailPage() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700">
-            <QrCode className="h-10 w-10 text-[#1E3A8A]" />
-            <div className="text-[11px]">
-              <p className="font-bold text-slate-900">QR Autentik</p>
+
+          <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5 text-slate-700 shadow-xs">
+            <QrCodeImage value={fullVerifyUrl} size={74} darkColor="#1E3A8A" />
+            <div className="pr-1 text-[11px]">
+              <p className="font-extrabold text-slate-900">QR Autentik</p>
               <p className="text-slate-500">SHA-256 Terkunci</p>
+              <p className="mt-0.5 font-mono text-[10px] text-[#1E3A8A]">Pindai Ulang</p>
             </div>
           </div>
         </div>
@@ -178,9 +209,13 @@ export default function VerifySignatureDetailPage() {
 
               <div className="space-y-1.5 pt-2">
                 <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                  Sidik Jari Kriptografi (SHA-256)
+                  Sidik Jari Kriptografi Resmi (SHA-256)
                 </p>
-                <HashText value={activeSignature.sha256} truncate={false} className="w-full justify-between" />
+                <HashText
+                  value={activeSignature.sha256}
+                  truncate={false}
+                  className="w-full justify-between"
+                />
               </div>
             </CardContent>
           </Card>
@@ -197,7 +232,9 @@ export default function VerifySignatureDetailPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               {activeSubmission.signatures.map((sig, i) => {
-                const isHighlighted = sig.id === activeSignature.id;
+                const isHighlighted =
+                  sig.id === activeSignature.id ||
+                  (isGeneratedPreviewId && i === activeSubmission.signatures.length - 1);
                 return (
                   <div
                     key={sig.id}
@@ -241,8 +278,8 @@ export default function VerifySignatureDetailPage() {
             <CardHeader>
               <CardTitle>Uji Integritas Berkas PDF</CardTitle>
               <CardDescription>
-                Unggah salinan PDF yang Anda terima untuk memastikan isi berkas tidak pernah
-                dimodifikasi setelah pengesahan.
+                Unggah salinan PDF yang Anda terima untuk menghitung SHA-256 secara lokal di browser
+                dan mencocokkannya dengan arsip resmi.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -252,20 +289,20 @@ export default function VerifySignatureDetailPage() {
                   Pilih atau seret berkas PDF ke sini
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Hanya membandingkan hash SHA-256 secara lokal di browser
+                  Menghitung hash SHA-256 asli via Web Crypto API
                 </p>
                 <input
                   type="file"
                   accept=".pdf,application/pdf"
                   className="hidden"
-                  onChange={(e) => handleSimulatedFileCheck(e.target.files?.[0])}
+                  onChange={(e) => void handleFileCheck(e.target.files?.[0])}
                 />
               </label>
 
-              {/* Preview State Toggle Buttons for UI inspection */}
+              {/* Preview State Toggle Buttons for Presentation Demo */}
               <div className="rounded-[10px] border border-slate-200 bg-slate-50/80 p-3">
                 <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                  Simulasi Hasil Pencocokan (Pratinjau UI)
+                  Simulasi Cepat Hasil Pencocokan (Pratinjau)
                 </p>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <Button
@@ -273,6 +310,7 @@ export default function VerifySignatureDetailPage() {
                     size="sm"
                     onClick={() => {
                       setUploadedName('Proposal-Semnas-RPL-2026-v2-signed-dekanat.pdf');
+                      setComputedHash(activeSignature.sha256);
                       setCheckResult('MATCH');
                     }}
                   >
@@ -283,6 +321,9 @@ export default function VerifySignatureDetailPage() {
                     size="sm"
                     onClick={() => {
                       setUploadedName('Proposal-Semnas-RPL-2026-edited.pdf');
+                      setComputedHash(
+                        'c91e0b7745d1a98c3f204e8b76a51c9032e4f118b7a9d004f621e330aa9c4412',
+                      );
                       setCheckResult('MISMATCH');
                     }}
                   >
@@ -290,6 +331,15 @@ export default function VerifySignatureDetailPage() {
                   </Button>
                 </div>
               </div>
+
+              {computedHash && (
+                <div className="space-y-1">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                    SHA-256 Berkas yang Diuji
+                  </p>
+                  <HashText value={computedHash} truncate={false} className="w-full justify-between" />
+                </div>
+              )}
 
               {checkResult === 'MATCH' && (
                 <div className="rounded-[12px] border border-emerald-300 bg-emerald-50 p-4">
@@ -317,9 +367,9 @@ export default function VerifySignatureDetailPage() {
                         Peringatan — Hash Tidak Cocok!
                       </p>
                       <p className="mt-1 text-xs text-red-800">
-                        Berkas <span className="font-semibold">{uploadedName}</span> berbeda dari
-                        dokumen yang ditandatangani secara digital. Kemungkinan berkas telah diubah
-                        atau bukan versi final.
+                        Berkas <span className="font-semibold">{uploadedName}</span> memiliki sidik
+                        jari SHA-256 berbeda dari dokumen yang ditandatangani secara digital.
+                        Kemungkinan berkas telah diubah atau bukan versi final.
                       </p>
                     </div>
                   </div>
