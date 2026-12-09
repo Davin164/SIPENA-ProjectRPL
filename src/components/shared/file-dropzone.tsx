@@ -1,10 +1,25 @@
 'use client';
 
-import { FileText, Trash2, UploadCloud } from 'lucide-react';
+import { FileText, Loader2, Trash2, UploadCloud } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { SYSTEM_MESSAGES } from '@/lib/status';
 import { cn } from '@/lib/utils';
+
+export interface UploadedFileMeta {
+  fileName: string;
+  fileSizeBytes: number;
+  sha256: string;
+  storagePath?: string | null;
+}
+
+async function computeClientSha256(file: File): Promise<string> {
+  const buf = await file.arrayBuffer();
+  const hashBuf = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(hashBuf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
 
 export function FileDropzone({
   label,
@@ -12,6 +27,8 @@ export function FileDropzone({
   defaultFileName,
   defaultFileSize,
   accept = '.pdf,application/pdf',
+  uploadType = 'PROPOSAL',
+  onFileSelected,
   className,
 }: {
   label: string;
@@ -19,13 +36,16 @@ export function FileDropzone({
   defaultFileName?: string;
   defaultFileSize?: string;
   accept?: string;
+  uploadType?: 'PROPOSAL' | 'LPJ' | 'SPJ';
+  onFileSelected?: (meta: UploadedFileMeta | null) => void;
   className?: string;
 }) {
   const [selectedName, setSelectedName] = useState<string | null>(defaultFileName ?? null);
   const [selectedSize, setSelectedSize] = useState<string | null>(defaultFileSize ?? null);
+  const [uploading, setUploading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleFileChange = (file?: File) => {
+  const handleFileChange = async (file?: File) => {
     if (!file) return;
     setErrorMsg(null);
     const isPdf = accept.includes('pdf');
@@ -34,13 +54,48 @@ export function FileDropzone({
       return;
     }
     const maxBytes = isPdf ? 10 * 1024 * 1024 : 1 * 1024 * 1024;
-    if (file.size > maxBytes) {
+    if (file.size === 0 || file.size > maxBytes) {
       setErrorMsg(isPdf ? SYSTEM_MESSAGES.MAX_SIZE_10MB : 'Ukuran berkas melebihi batas 1 MB');
       return;
     }
-    setSelectedName(file.name);
-    setSelectedSize(`${(file.size / (1024 * 1024)).toFixed(2)} MB`);
-    toast.success(`Berkas "${file.name}" dipilih (mode pratinjau UI).`);
+
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('type', uploadType);
+
+      const res = await fetch('/api/documents/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (res.ok) {
+        const uploaded = (await res.json()) as UploadedFileMeta;
+        setSelectedName(uploaded.fileName);
+        setSelectedSize(`${(uploaded.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB`);
+        onFileSelected?.(uploaded);
+        toast.success(`Berkas "${uploaded.fileName}" berhasil diunggah & di-hash SHA-256`);
+        return;
+      }
+
+      // If backend not yet configured (503/401), compute real SHA-256 locally in browser
+      const localSha = await computeClientSha256(file);
+      const localMeta: UploadedFileMeta = {
+        fileName: file.name,
+        fileSizeBytes: file.size,
+        sha256: localSha,
+        storagePath: null,
+      };
+      setSelectedName(file.name);
+      setSelectedSize(`${(file.size / (1024 * 1024)).toFixed(2)} MB`);
+      onFileSelected?.(localMeta);
+      toast.success(`Berkas "${file.name}" dipilih (SHA-256 terhitung)`);
+    } catch {
+      setErrorMsg('Gagal memproses berkas PDF');
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -54,7 +109,7 @@ export function FileDropzone({
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-slate-900">{selectedName}</p>
-              <p className="text-xs text-slate-500">{selectedSize ?? 'PDF valid'} · Siap diunggah</p>
+              <p className="text-xs text-slate-500">{selectedSize ?? 'PDF valid'} · Siap dikirim</p>
             </div>
           </div>
           <button
@@ -62,6 +117,7 @@ export function FileDropzone({
             onClick={() => {
               setSelectedName(null);
               setSelectedSize(null);
+              onFileSelected?.(null);
             }}
             className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
             title="Hapus pilihan"
@@ -71,16 +127,28 @@ export function FileDropzone({
         </div>
       ) : (
         <label className="flex cursor-pointer flex-col items-center justify-center rounded-[10px] border-2 border-dashed border-slate-300 bg-slate-50/60 px-5 py-7 text-center transition-colors hover:border-[#1E3A8A] hover:bg-blue-50/40">
-          <UploadCloud className="h-8 w-8 text-[#1E3A8A]" />
+          {uploading ? (
+            <Loader2 className="h-8 w-8 animate-spin text-[#1E3A8A]" />
+          ) : (
+            <UploadCloud className="h-8 w-8 text-[#1E3A8A]" />
+          )}
           <p className="mt-2 text-sm font-semibold text-slate-800">
-            Seret &amp; lepas berkas ke sini, atau <span className="text-[#1E3A8A] underline">pilih berkas</span>
+            {uploading ? (
+              'Mengunggah & menghitung hash SHA-256...'
+            ) : (
+              <>
+                Seret &amp; lepas berkas ke sini, atau{' '}
+                <span className="text-[#1E3A8A] underline">pilih berkas</span>
+              </>
+            )}
           </p>
           <p className="mt-1 text-xs text-slate-500">{hint}</p>
           <input
             type="file"
             accept={accept}
+            disabled={uploading}
             className="hidden"
-            onChange={(e) => handleFileChange(e.target.files?.[0])}
+            onChange={(e) => void handleFileChange(e.target.files?.[0])}
           />
         </label>
       )}

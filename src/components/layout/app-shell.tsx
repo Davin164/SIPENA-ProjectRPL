@@ -26,6 +26,7 @@ import {
   PanelLeftOpen,
   Search,
   Settings,
+  ShieldAlert,
   Stamp,
   UserCircle2,
   Users,
@@ -36,6 +37,7 @@ import { toast } from 'sonner';
 import { useRolePreview } from '@/components/providers/role-preview-provider';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -45,8 +47,8 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { SAMPLE_NOTIFICATIONS, SAMPLE_SUBMISSIONS } from '@/lib/sample-data';
-import { ROLE_LABELS, type UserRole } from '@/lib/status';
-import { cn, previewToastMessage } from '@/lib/utils';
+import { ROLE_LABELS, SYSTEM_MESSAGES, type UserRole } from '@/lib/status';
+import { cn } from '@/lib/utils';
 
 interface NavItem {
   label: string;
@@ -167,7 +169,7 @@ const ALL_ROLES: UserRole[] = ['ORMAWA', 'PEMBINA', 'BEM', 'DEKANAT'];
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { role, user, setRole } = useRolePreview();
+  const { role, user, setRole, backendConfigured, isAuthenticated, signOut } = useRolePreview();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -176,6 +178,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notifications, setNotifications] = useState(SAMPLE_NOTIFICATIONS);
+
+  useEffect(() => {
+    if (!backendConfigured || !isAuthenticated) return;
+    fetch('/api/notifications')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.notifications) setNotifications(data.notifications);
+      })
+      .catch(() => undefined);
+  }, [backendConfigured, isAuthenticated]);
+
+  const isForbiddenRoute =
+    (pathname.startsWith('/dekanat') && role !== 'DEKANAT') ||
+    (pathname.startsWith('/telaah') && role === 'ORMAWA');
 
   const navGroups = useMemo(() => getNavForRole(role), [role]);
   const unreadCount = notifications.filter((n) => !n.isRead).length;
@@ -439,24 +455,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </kbd>
               </button>
 
-              {/* Role Preview Switcher Pills */}
-              <div className="hidden items-center gap-0.5 rounded-[9px] border border-blue-200/80 bg-blue-50/70 p-0.5 md:flex">
-                {ALL_ROLES.map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => handleRoleSwitch(r)}
-                    className={cn(
-                      'rounded-[7px] px-2.5 py-1 text-[11px] font-bold transition-all',
-                      role === r
-                        ? 'bg-[#1E3A8A] text-white shadow-sm'
-                        : 'text-slate-600 hover:bg-white/70 hover:text-[#1E3A8A]',
-                    )}
-                  >
-                    {ROLE_LABELS[r].short}
-                  </button>
-                ))}
-              </div>
+              {/* Role Switcher (shown ONLY when Supabase backend is not yet configured) */}
+              {!backendConfigured && (
+                <div className="hidden items-center gap-0.5 rounded-[9px] border border-blue-200/80 bg-blue-50/70 p-0.5 md:flex">
+                  {ALL_ROLES.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => handleRoleSwitch(r)}
+                      className={cn(
+                        'rounded-[7px] px-2.5 py-1 text-[11px] font-bold transition-all',
+                        role === r
+                          ? 'bg-[#1E3A8A] text-white shadow-sm'
+                          : 'text-slate-600 hover:bg-white/70 hover:text-[#1E3A8A]',
+                      )}
+                    >
+                      {ROLE_LABELS[r].short}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Bell Notification Dropdown */}
               <div className="relative">
@@ -485,9 +503,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       </p>
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={async () => {
                           setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-                          toast.success('Semua notifikasi ditandai sudah dibaca (pratinjau UI)');
+                          if (backendConfigured && isAuthenticated) {
+                            await fetch('/api/notifications', {
+                              method: 'PATCH',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ all: true }),
+                            }).catch(() => undefined);
+                          }
+                          toast.success('Semua notifikasi ditandai sudah dibaca');
                         }}
                         className="inline-flex items-center gap-1 text-xs font-semibold text-[#1E3A8A] hover:underline"
                       >
@@ -579,9 +604,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       </Link>
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={async () => {
                           setUserMenuOpen(false);
-                          toast.info(previewToastMessage('Keluar dari sesi'));
+                          await signOut();
+                          toast.success('Anda telah keluar dari sesi SiPENA');
                           router.push('/login');
                         }}
                         className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
@@ -596,31 +622,57 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          {/* Mobile Role Switcher Strip */}
-          <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-blue-50/50 px-4 py-1.5 md:hidden">
-            <span className="text-[10px] font-bold uppercase tracking-wide text-[#1E3A8A]">
-              Peran UI:
-            </span>
-            <div className="flex items-center gap-1 overflow-x-auto">
-              {ALL_ROLES.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => handleRoleSwitch(r)}
-                  className={cn(
-                    'rounded-md px-2 py-0.5 text-[11px] font-bold',
-                    role === r ? 'bg-[#1E3A8A] text-white' : 'bg-white text-slate-600',
-                  )}
-                >
-                  {ROLE_LABELS[r].short}
-                </button>
-              ))}
+          {/* Mobile Role Switcher Strip (only before Supabase Auth is configured) */}
+          {!backendConfigured && (
+            <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-blue-50/50 px-4 py-1.5 md:hidden">
+              <span className="text-[10px] font-bold uppercase tracking-wide text-[#1E3A8A]">
+                Peran UI:
+              </span>
+              <div className="flex items-center gap-1 overflow-x-auto">
+                {ALL_ROLES.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => handleRoleSwitch(r)}
+                    className={cn(
+                      'rounded-md px-2 py-0.5 text-[11px] font-bold',
+                      role === r ? 'bg-[#1E3A8A] text-white' : 'bg-white text-slate-600',
+                    )}
+                  >
+                    {ROLE_LABELS[r].short}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </header>
 
-        {/* Page Body */}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        {/* Page Body (with strict RBAC guard) */}
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {isForbiddenRoute ? (
+            <div className="mx-auto max-w-lg py-16 text-center">
+              <div className="rounded-[14px] border border-red-200 bg-white p-8 shadow-sm">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600">
+                  <ShieldAlert className="h-6 w-6" />
+                </div>
+                <h1 className="mt-4 text-lg font-extrabold text-slate-900">
+                  403 — Akses Halaman Ditolak
+                </h1>
+                <p className="mt-2 text-sm text-slate-600">
+                  {SYSTEM_MESSAGES.FORBIDDEN}. Peran Anda saat ini adalah{' '}
+                  <strong>{ROLE_LABELS[role].name}</strong>.
+                </p>
+                <div className="mt-6 flex justify-center">
+                  <Button variant="primary" asChild>
+                    <Link href="/dashboard">Kembali ke Dashboard</Link>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            children
+          )}
+        </main>
       </div>
 
       {/* Quick Search Dialog (Ctrl/Cmd+K) */}

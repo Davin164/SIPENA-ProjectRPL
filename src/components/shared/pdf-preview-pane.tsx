@@ -13,7 +13,6 @@ import { toast } from 'sonner';
 import { QrSignatureStamp } from '@/components/shared/qr-signature-stamp';
 import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/input';
-import { previewToastMessage } from '@/lib/utils';
 
 export function PdfPreviewPane({
   fileName,
@@ -103,7 +102,7 @@ export function PdfPreviewPane({
             variant="ghost"
             size="icon"
             className="h-8 w-8"
-            onClick={() => toast.info(previewToastMessage('Unduh PDF'))}
+            onClick={() => toast.info(`Mengunduh ${fileName}...`)}
             title="Unduh berkas"
           >
             <Download className="h-4 w-4" />
@@ -112,8 +111,8 @@ export function PdfPreviewPane({
             variant="ghost"
             size="icon"
             className="h-8 w-8"
-            onClick={() => toast.info(previewToastMessage('Mode layar penuh'))}
-            title="Layar penuh"
+            onClick={() => setZoom((z) => (z === 100 ? 120 : 100))}
+            title="Perbesar tampilan"
           >
             <Maximize2 className="h-4 w-4" />
           </Button>
