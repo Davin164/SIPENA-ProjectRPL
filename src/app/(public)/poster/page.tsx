@@ -10,7 +10,7 @@ import {
   MapPin,
   Search,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -49,14 +49,26 @@ const PHASE_META: Record<
 };
 
 export default function EventPostersPage() {
+  const [eventsSource, setEventsSource] = useState<PublicCampusEvent[]>(PUBLIC_CAMPUS_EVENTS);
   const [phaseFilter, setPhaseFilter] = useState<'ALL' | PublicEventPhase>('ALL');
   const [orgFilter, setOrgFilter] = useState('ALL');
   const [query, setQuery] = useState('');
   const [selectedEvent, setSelectedEvent] = useState<PublicCampusEvent | null>(null);
 
+  useEffect(() => {
+    fetch('/api/public/events')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.events) && data.events.length > 0) {
+          setEventsSource(data.events);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
   const publishedEvents = useMemo(
-    () => PUBLIC_CAMPUS_EVENTS.filter((e) => e.publishStatus === 'PUBLISHED'),
-    [],
+    () => eventsSource.filter((e) => e.publishStatus === 'PUBLISHED'),
+    [eventsSource],
   );
 
   const ongoingCount = useMemo(

@@ -30,12 +30,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SignatureDialog } from '@/features/review/signature-dialog';
 import { SAMPLE_SUBMISSIONS } from '@/lib/sample-data';
 import { ROLE_LABELS, SYSTEM_MESSAGES } from '@/lib/status';
-import { cn, previewToastMessage } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 export default function ReviewerWorkspacePage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { role, user } = useRolePreview();
+  const { role, user, backendConfigured, isAuthenticated } = useRolePreview();
 
   const submission =
     SAMPLE_SUBMISSIONS.find((s) => s.id === params.id) ?? SAMPLE_SUBMISSIONS[4]!;
@@ -68,32 +68,56 @@ export default function ReviewerWorkspacePage() {
         ? 'Teruskan ke Dekanat'
         : 'Teruskan ke BEM';
 
-  const handleSubmitDecision = () => {
+  const handleSubmitDecision = async () => {
     setFormError(null);
-    if (decision === 'APPROVE') {
-      if (!hasSignedThisStage) {
-        setFormError(SYSTEM_MESSAGES.SIGNATURE_REQUIRED);
-        toast.error(SYSTEM_MESSAGES.SIGNATURE_REQUIRED);
-        return;
-      }
-      toast.success(previewToastMessage(`${forwardLabel} berhasil diproses`));
-      router.push('/telaah');
+    if (decision === 'APPROVE' && !hasSignedThisStage) {
+      setFormError(SYSTEM_MESSAGES.SIGNATURE_REQUIRED);
+      toast.error(SYSTEM_MESSAGES.SIGNATURE_REQUIRED);
       return;
     }
-
-    // Revision path
-    if (!notes.trim()) {
+    if (decision === 'REVISE' && !notes.trim()) {
       setFormError(SYSTEM_MESSAGES.REVISION_NOTES_REQUIRED);
       toast.error(SYSTEM_MESSAGES.REVISION_NOTES_REQUIRED);
       return;
     }
-    toast.success(
-      previewToastMessage(
+
+    if (backendConfigured && isAuthenticated) {
+      try {
+        const res = await fetch(`/api/submissions/${params.id}/review`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            decision,
+            notes: notes.trim(),
+            returnTo,
+            signedQrConsent: hasSignedThisStage,
+          }),
+        });
+        const data = await res.json();
+        if (res.status === 409) {
+          setConcurrencyOpen(true);
+          return;
+        }
+        if (!res.ok) {
+          setFormError(data.error ?? 'Gagal memproses keputusan telaah');
+          toast.error(data.error ?? 'Gagal memproses keputusan telaah');
+          return;
+        }
+      } catch {
+        toast.error('Gagal terhubung ke server');
+        return;
+      }
+    }
+
+    if (decision === 'APPROVE') {
+      toast.success(`${forwardLabel} berhasil diproses`);
+    } else {
+      toast.success(
         `Permintaan revisi dikirim ke ORMAWA (tujuan kembali: ${
           returnTo === 'PEMBINA' ? 'Dosen Pembina' : stageLabel
         })`,
-      ),
-    );
+      );
+    }
     router.push('/telaah');
   };
 

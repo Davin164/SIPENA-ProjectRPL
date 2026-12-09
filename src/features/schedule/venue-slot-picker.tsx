@@ -1,12 +1,18 @@
 'use client';
 
-import { Building2, CalendarDays, CheckCircle2, Info, Lock, ShieldAlert } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { AlertTriangle, Building2, CalendarDays, CheckCircle2, Info, Lock } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { ConflictDialog } from '@/components/shared/dialogs';
 import { SlotStatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Input, Label, SelectField } from '@/components/ui/input';
-import { SAMPLE_VENUES, SAMPLE_VENUE_SLOTS, type SampleVenueSlot } from '@/lib/sample-data';
+import {
+  SAMPLE_VENUES,
+  SAMPLE_VENUE_SLOTS,
+  type SampleVenue,
+  type SampleVenueSlot,
+} from '@/lib/sample-data';
+import { SYSTEM_MESSAGES } from '@/lib/status';
 import { cn } from '@/lib/utils';
 
 const HOURS = Array.from({ length: 16 }, (_, i) => i + 6); // 06:00 .. 21:00
@@ -22,30 +28,53 @@ export interface SelectedSlotValue {
 export function VenueSlotPicker({
   value,
   onChange,
+  venues = SAMPLE_VENUES,
+  slots = SAMPLE_VENUE_SLOTS,
+  onConflictChange,
 }: {
   value: SelectedSlotValue;
   onChange: (next: SelectedSlotValue) => void;
+  venues?: SampleVenue[];
+  slots?: SampleVenueSlot[];
+  onConflictChange?: (conflict: SampleVenueSlot | null) => void;
 }) {
   const [conflictSlot, setConflictSlot] = useState<SampleVenueSlot | null>(null);
   const [requestedLabel, setRequestedLabel] = useState('');
 
   const slotsForDate = useMemo(
-    () => SAMPLE_VENUE_SLOTS.filter((s) => s.date === value.date),
-    [value.date],
+    () => slots.filter((s) => s.date === value.date),
+    [slots, value.date],
   );
 
   const findOccupyingSlot = (venueId: string, hour: number): SampleVenueSlot | undefined =>
     slotsForDate.find((s) => s.venueId === venueId && hour >= s.startHour && hour < s.endHour);
 
+  // Real-time overlap check for the currently selected venue + [startHour, endHour) range
+  const activeOverlap = useMemo(
+    () =>
+      slotsForDate.find(
+        (s) =>
+          s.venueId === value.venueId &&
+          value.startHour < s.endHour &&
+          value.endHour > s.startHour,
+      ) ?? null,
+    [slotsForDate, value.venueId, value.startHour, value.endHour],
+  );
+
+  useEffect(() => {
+    onConflictChange?.(activeOverlap);
+  }, [activeOverlap, onConflictChange]);
+
   const handleCellClick = (venueId: string, venueName: string, hour: number) => {
     const occupied = findOccupyingSlot(venueId, hour);
     if (occupied) {
-      setRequestedLabel(`${String(hour).padStart(2, '0')}.00 – ${String(hour + 1).padStart(2, '0')}.00 WIB`);
+      setRequestedLabel(
+        `${String(hour).padStart(2, '0')}.00 – ${String(hour + 1).padStart(2, '0')}.00 WIB`,
+      );
       setConflictSlot(occupied);
       return;
     }
 
-    // If same venue and extending range cleanly without crossing an occupied slot
     if (value.venueId === venueId && hour >= value.startHour && hour < value.startHour + 6) {
       const candidateEnd = hour + 1;
       const hasOverlap = Array.from(
@@ -59,7 +88,6 @@ export function VenueSlotPicker({
       }
     }
 
-    // Otherwise start a fresh 2-hour block (or 1-hour if next hour is occupied)
     const nextHourOccupied = Boolean(findOccupyingSlot(venueId, hour + 1));
     const endHour = nextHourOccupied || hour >= 21 ? hour + 1 : hour + 2;
     onChange({
@@ -88,8 +116,8 @@ export function VenueSlotPicker({
             onChange={(e) => onChange({ ...value, date: e.target.value })}
           />
           <p className="text-[11px] text-slate-500">
-            Coba tanggal <span className="font-mono font-bold">2026-12-18</span> untuk melihat slot
-            HOLD, CONFIRMED, &amp; BLOCK.
+            Slot terpakai (<span className="font-semibold">HOLD / CONFIRMED / BLOCK</span>) terkunci
+            otomatis.
           </p>
         </div>
 
@@ -101,11 +129,11 @@ export function VenueSlotPicker({
             id="slot-venue"
             value={value.venueId}
             onChange={(e) => {
-              const v = SAMPLE_VENUES.find((item) => item.id === e.target.value);
+              const v = venues.find((item) => item.id === e.target.value);
               if (v) onChange({ ...value, venueId: v.id, venueName: v.name });
             }}
           >
-            {SAMPLE_VENUES.map((v) => (
+            {venues.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name} (Kap. {v.capacity})
               </option>
@@ -120,7 +148,11 @@ export function VenueSlotPicker({
               value={value.startHour}
               onChange={(e) => {
                 const start = Number(e.target.value);
-                onChange({ ...value, startHour: start, endHour: Math.max(start + 1, value.endHour) });
+                onChange({
+                  ...value,
+                  startHour: start,
+                  endHour: Math.max(start + 1, value.endHour),
+                });
               }}
             >
               {HOURS.map((h) => (
@@ -187,7 +219,7 @@ export function VenueSlotPicker({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200">
-            {SAMPLE_VENUES.map((venue) => (
+            {venues.map((venue) => (
               <tr key={venue.id} className="hover:bg-slate-50/40">
                 <td className="sticky left-0 z-10 border-r border-slate-200 bg-white px-3 py-2.5">
                   <p className="font-bold text-slate-900">{venue.name}</p>
@@ -221,8 +253,7 @@ export function VenueSlotPicker({
                           !occ &&
                             !isSelected &&
                             'border-slate-200/80 bg-white text-transparent hover:border-[#1E3A8A] hover:bg-blue-50 hover:text-[#1E3A8A]',
-                          isSelected &&
-                            'border-[#1E3A8A] bg-[#1E3A8A] text-white shadow-sm',
+                          isSelected && 'border-[#1E3A8A] bg-[#1E3A8A] text-white shadow-sm',
                           occ?.status === 'HOLD' &&
                             'bg-stripe-warning cursor-not-allowed border-amber-400 text-amber-950',
                           occ?.status === 'CONFIRMED' &&
@@ -231,13 +262,7 @@ export function VenueSlotPicker({
                             'bg-stripe-block cursor-not-allowed border-slate-400 text-slate-800',
                         )}
                       >
-                        {occ ? (
-                          <Lock className="h-3 w-3" />
-                        ) : isSelected ? (
-                          '✓'
-                        ) : (
-                          '+'
-                        )}
+                        {occ ? <Lock className="h-3 w-3" /> : isSelected ? '✓' : '+'}
                       </button>
                     </td>
                   );
@@ -280,45 +305,51 @@ export function VenueSlotPicker({
         )}
       </div>
 
-      {/* Selected Summary Banner */}
-      <div className="flex flex-col justify-between gap-3 rounded-[12px] border border-emerald-200 bg-emerald-50/70 p-4 sm:flex-row sm:items-center">
-        <div className="flex items-start gap-3">
-          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-          <div className="text-xs">
-            <p className="font-extrabold text-emerald-950">
-              Slot Tersedia &amp; Siap Dikunci (HOLD)
-            </p>
-            <p className="mt-0.5 text-emerald-900">
-              <Building2 className="mr-1 inline h-3.5 w-3.5" />
-              <strong>{value.venueName}</strong> ·{' '}
-              <CalendarDays className="mx-1 inline h-3.5 w-3.5" />
-              {value.date} · <strong>{formatHour(value.startHour)} – {formatHour(value.endHour)} WIB</strong>
-            </p>
+      {/* Live Conflict OR Available Summary Banner (Fixes QA BUG-01!) */}
+      {activeOverlap ? (
+        <div className="flex flex-col justify-between gap-3 rounded-[12px] border border-red-300 bg-red-50 p-4 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+            <div className="text-xs">
+              <p className="font-extrabold text-red-900">{SYSTEM_MESSAGES.SCHEDULE_CONFLICT}</p>
+              <p className="mt-0.5 text-red-800">
+                Bentrok dengan <strong>{activeOverlap.title}</strong> ({activeOverlap.organizationShort} ·{' '}
+                {activeOverlap.timeLabel} · status {activeOverlap.status}). Pilih gedung atau jam
+                kosong lain.
+              </p>
+            </div>
           </div>
+          <Badge variant="danger" className="shrink-0">
+            Slot Bentrok
+          </Badge>
         </div>
-        <div className="flex items-center gap-2">
+      ) : (
+        <div className="flex flex-col justify-between gap-3 rounded-[12px] border border-emerald-200 bg-emerald-50/70 p-4 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+            <div className="text-xs">
+              <p className="font-extrabold text-emerald-950">
+                Slot Tersedia &amp; Siap Dikunci (HOLD)
+              </p>
+              <p className="mt-0.5 text-emerald-900">
+                <Building2 className="mr-1 inline h-3.5 w-3.5" />
+                <strong>{value.venueName}</strong> ·{' '}
+                <CalendarDays className="mx-1 inline h-3.5 w-3.5" />
+                {value.date} ·{' '}
+                <strong>
+                  {formatHour(value.startHour)} – {formatHour(value.endHour)} WIB
+                </strong>
+              </p>
+            </div>
+          </div>
           <Badge variant="success">Bebas Bentrok</Badge>
-          <button
-            type="button"
-            onClick={() => {
-              const demoConflict = SAMPLE_VENUE_SLOTS[0];
-              if (demoConflict) {
-                setRequestedLabel('09.00 – 11.00 WIB');
-                setConflictSlot(demoConflict);
-              }
-            }}
-            className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
-          >
-            <ShieldAlert className="h-3.5 w-3.5" />
-            Uji Dialog Bentrok
-          </button>
         </div>
-      </div>
+      )}
 
       <p className="flex items-center gap-1.5 text-xs text-slate-500">
         <Info className="h-3.5 w-3.5 shrink-0 text-[#1E3A8A]" />
-        Klik kotak jam berwarna kuning/merah/abu-abu di tabel untuk melihat pratinjau penolakan
-        anti-bentrok otomatis.
+        Klik kotak jam kosong pada tabel untuk memilih rentang waktu ruangan secara otomatis tanpa
+        bentrok.
       </p>
 
       {/* Conflict Modal */}

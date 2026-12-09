@@ -1,20 +1,21 @@
 'use client';
 
 import Link from 'next/link';
-import { CheckCircle2, Lock } from 'lucide-react';
+import { CheckCircle2, Loader2, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
-import { previewToastMessage } from '@/lib/utils';
+import { createSupabaseBrowserClient, isSupabaseClientConfigured } from '@/lib/supabase/client';
 
 export default function ResetPasswordPage() {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [done, setDone] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password.length < 8) {
       toast.error('Kata sandi baru minimal 8 karakter');
@@ -24,8 +25,24 @@ export default function ResetPasswordPage() {
       toast.error('Konfirmasi kata sandi tidak cocok');
       return;
     }
-    setDone(true);
-    toast.success(previewToastMessage('Kata sandi berhasil diperbarui'));
+
+    setLoading(true);
+    try {
+      if (isSupabaseClientConfigured()) {
+        const supabase = createSupabaseBrowserClient();
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) {
+          toast.error(error.message);
+          return;
+        }
+      }
+      setDone(true);
+      toast.success('Kata sandi berhasil diperbarui');
+    } catch {
+      toast.error('Gagal memperbarui kata sandi');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -57,7 +74,7 @@ export default function ResetPasswordPage() {
             </Button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="new-pass" required>
                 Kata Sandi Baru
@@ -82,7 +99,8 @@ export default function ResetPasswordPage() {
                 placeholder="Ketik ulang kata sandi baru"
               />
             </div>
-            <Button variant="primary" size="lg" type="submit" className="w-full">
+            <Button variant="primary" size="lg" type="submit" className="w-full" disabled={loading}>
+              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               Simpan Kata Sandi Baru
             </Button>
           </form>

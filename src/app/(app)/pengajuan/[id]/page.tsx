@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { useRolePreview } from '@/components/providers/role-preview-provider';
 import { ConfirmDialog } from '@/components/shared/dialogs';
 import { HashText } from '@/components/shared/hash-text';
 import { PdfPreviewPane } from '@/components/shared/pdf-preview-pane';
@@ -31,10 +32,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SAMPLE_SUBMISSIONS } from '@/lib/sample-data';
-import { previewToastMessage } from '@/lib/utils';
 
 export default function SubmissionDetailPage() {
   const params = useParams<{ id: string }>();
+  const { backendConfigured, isAuthenticated } = useRolePreview();
   const submission =
     SAMPLE_SUBMISSIONS.find((s) => s.id === params.id) ?? SAMPLE_SUBMISSIONS[0]!;
 
@@ -362,7 +363,7 @@ export default function SubmissionDetailPage() {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8 shrink-0"
-                          onClick={() => toast.info(previewToastMessage(`Unduh ${doc.fileName}`))}
+                          onClick={() => toast.info(`Mengunduh ${doc.fileName}...`)}
                         >
                           <Download className="h-4 w-4" />
                         </Button>
@@ -478,7 +479,21 @@ export default function SubmissionDetailPage() {
         description="Membatalkan pengajuan akan mengubah status menjadi DIBATALKAN dan melepaskan penguncian slot gedung (HOLD/CONFIRMED) secara otomatis agar dapat digunakan ORMAWA lain."
         confirmLabel="Ya, Batalkan & Lepas Slot"
         variant="danger"
-        onConfirm={() => toast.success(previewToastMessage('Pengajuan dibatalkan & slot dilepas'))}
+        onConfirm={async () => {
+          if (backendConfigured && isAuthenticated) {
+            const res = await fetch(`/api/submissions/${params.id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'CANCEL' }),
+            });
+            if (!res.ok) {
+              const data = await res.json();
+              toast.error(data.error ?? 'Gagal membatalkan pengajuan');
+              return;
+            }
+          }
+          toast.success('Pengajuan berhasil dibatalkan & slot gedung dilepas');
+        }}
       />
     </div>
   );

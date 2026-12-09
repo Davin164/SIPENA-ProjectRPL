@@ -15,7 +15,6 @@ import {
 } from '@/components/ui/dialog';
 import { Checkbox } from '@/components/ui/toggle-controls';
 import type { SampleSubmission, SampleUser } from '@/lib/sample-data';
-import { previewToastMessage } from '@/lib/utils';
 
 export function SignatureDialog({
   open,
@@ -61,9 +60,7 @@ export function SignatureDialog({
     });
     onOpenChange(false);
     setConsent(false);
-    toast.success(
-      previewToastMessage(`Stempel TTD QR ${stageLabel} & hash SHA-256 berhasil disematkan`),
-    );
+    toast.success(`Stempel TTD QR ${stageLabel} & hash SHA-256 berhasil disematkan`);
   };
 
   return (

@@ -22,7 +22,7 @@ import { Input, Label } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/toggle-controls';
 import { ROLE_LABELS, type UserRole } from '@/lib/status';
-import { cn, previewToastMessage } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 const DEFAULT_ROLE_QR_META: Record<
   UserRole,
@@ -62,27 +62,84 @@ function generatePreviewSignatureId() {
 }
 
 export default function ProfilePage() {
-  const { role, user } = useRolePreview();
+  const { role, user, backendConfigured, isAuthenticated, updateUserLocal } = useRolePreview();
   const roleDefaults = DEFAULT_ROLE_QR_META[role];
 
   const [activeTab, setActiveTab] = useState<string>(role === 'ORMAWA' ? 'profil' : 'spesimen');
   const [signerName, setSignerName] = useState(user.name);
   const [signerTitle, setSignerTitle] = useState(user.positionTitle);
-  const [signerCode, setSignerCode] = useState(roleDefaults.signerCode);
+  const [phone, setPhone] = useState(user.phone);
+  const [signerCode, setSignerCode] = useState(user.signerCode ?? roleDefaults.signerCode);
   const [signatureId, setSignatureId] = useState(roleDefaults.signatureId);
-  const [qrColor, setQrColor] = useState<'#0F172A' | '#1E3A8A'>('#1E3A8A');
-  const [showEmblem, setShowEmblem] = useState(true);
+  const [qrColor, setQrColor] = useState<'#0F172A' | '#1E3A8A'>(
+    user.qrColor === '#0F172A' ? '#0F172A' : '#1E3A8A',
+  );
+  const [showEmblem, setShowEmblem] = useState(user.showEmblem ?? true);
   const [signedAtLabel, setSignedAtLabel] = useState('Aktif · Terverifikasi SiPENA');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
 
   useEffect(() => {
     const nextMeta = DEFAULT_ROLE_QR_META[role];
     setSignerName(user.name);
     setSignerTitle(user.positionTitle);
-    setSignerCode(nextMeta.signerCode);
+    setPhone(user.phone);
+    setSignerCode(user.signerCode ?? nextMeta.signerCode);
     setSignatureId(nextMeta.signatureId);
     setSignedAtLabel('Aktif · Terverifikasi SiPENA');
     setActiveTab(role === 'ORMAWA' ? 'profil' : 'spesimen');
-  }, [role, user.name, user.positionTitle]);
+  }, [role, user.name, user.positionTitle, user.phone, user.signerCode]);
+
+  const handleSaveProfile = async (successMsg: string) => {
+    if (backendConfigured && isAuthenticated) {
+      const res = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: signerName.trim() || user.name,
+          positionTitle: signerTitle.trim() || user.positionTitle,
+          phone: phone.trim(),
+          signerCode: signerCode.trim() || null,
+          qrColor,
+          showEmblem,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? 'Gagal menyimpan perubahan profil');
+        return;
+      }
+      if (data.user) updateUserLocal(data.user);
+    }
+    toast.success(successMsg);
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 8) {
+      toast.error('Kata sandi baru minimal 8 karakter');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error('Konfirmasi kata sandi baru tidak cocok');
+      return;
+    }
+    if (backendConfigured && isAuthenticated) {
+      const res = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'PASSWORD', newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? 'Gagal memperbarui kata sandi');
+        return;
+      }
+    }
+    setNewPassword('');
+    setConfirmPassword('');
+    toast.success('Kata sandi berhasil diperbarui');
+  };
 
   const handleRegenerateToken = () => {
     const nextId = generatePreviewSignatureId();
@@ -136,7 +193,7 @@ export default function ProfilePage() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  toast.success(previewToastMessage('Perubahan profil disimpan'));
+                  void handleSaveProfile('Perubahan profil berhasil disimpan');
                 }}
                 className="space-y-4"
               >
@@ -164,7 +221,7 @@ export default function ProfilePage() {
                   </div>
                   <div className="space-y-1.5">
                     <Label>No. WhatsApp / Telepon</Label>
-                    <Input key={user.id + '-phone'} defaultValue={user.phone} />
+                    <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
                   </div>
                 </div>
 
@@ -194,24 +251,24 @@ export default function ProfilePage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  toast.success(previewToastMessage('Kata sandi berhasil diperbarui'));
-                }}
-                className="space-y-4"
-              >
-                <div className="space-y-1.5">
-                  <Label required>Kata Sandi Saat Ini</Label>
-                  <Input type="password" placeholder="••••••••" />
-                </div>
+              <form onSubmit={(e) => void handleChangePassword(e)} className="space-y-4">
                 <div className="space-y-1.5">
                   <Label required>Kata Sandi Baru</Label>
-                  <Input type="password" placeholder="Minimal 8 karakter" />
+                  <Input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Minimal 8 karakter"
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <Label required>Konfirmasi Kata Sandi Baru</Label>
-                  <Input type="password" placeholder="Ulangi kata sandi baru" />
+                  <Input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Ulangi kata sandi baru"
+                  />
                 </div>
                 <Button variant="primary" type="submit">
                   Perbarui Kata Sandi
@@ -345,10 +402,8 @@ export default function ProfilePage() {
                     size="sm"
                     type="button"
                     onClick={() =>
-                      toast.success(
-                        previewToastMessage(
-                          'Preferensi stempel TTD QR disimpan untuk pengesahan dokumen',
-                        ),
+                      void handleSaveProfile(
+                        'Preferensi stempel TTD QR disimpan untuk pengesahan dokumen',
                       )
                     }
                   >

@@ -1,17 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import {
-  Ban,
-  Building2,
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  FilePlus2,
-  Lock,
-} from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Ban, Building2, CalendarDays, Clock, FilePlus2, Loader2, Lock } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useRolePreview } from '@/components/providers/role-preview-provider';
 import { PageHeader } from '@/components/shared/page-header';
@@ -30,12 +21,17 @@ import {
 import { Input, Label, SelectField, Textarea } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { VenueSlotPicker, type SelectedSlotValue } from '@/features/schedule/venue-slot-picker';
-import { SAMPLE_VENUES, SAMPLE_VENUE_SLOTS, type SampleVenueSlot } from '@/lib/sample-data';
-import { cn, previewToastMessage } from '@/lib/utils';
+import {
+  SAMPLE_VENUES,
+  SAMPLE_VENUE_SLOTS,
+  type SampleVenue,
+  type SampleVenueSlot,
+} from '@/lib/sample-data';
+import { SYSTEM_MESSAGES } from '@/lib/status';
+import { cn } from '@/lib/utils';
 
 const DAYS_OF_WEEK = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
-// December 2026 starts on Tuesday (index 1 in Mon..Sun grid)
 const DEC_2026_CELLS: Array<{ day: number | null; dateStr?: string }> = [
   { day: null },
   ...Array.from({ length: 31 }, (_, i) => ({
@@ -48,13 +44,15 @@ const DEC_2026_CELLS: Array<{ day: number | null; dateStr?: string }> = [
 ];
 
 export default function CalendarPage() {
-  const { role } = useRolePreview();
+  const { role, backendConfigured, isAuthenticated } = useRolePreview();
   const [venueFilter, setVenueFilter] = useState('ALL');
+  const [venues, setVenues] = useState<SampleVenue[]>(SAMPLE_VENUES);
   const [slots, setSlots] = useState<SampleVenueSlot[]>(SAMPLE_VENUE_SLOTS);
   const [selectedDay, setSelectedDay] = useState<string>('2026-12-18');
   const [blockOpen, setBlockOpen] = useState(false);
+  const [savingBlock, setSavingBlock] = useState(false);
 
-  // Dekanat block form UI state
+  // Dekanat block form state
   const [blockVenueId, setBlockVenueId] = useState(SAMPLE_VENUES[0]!.id);
   const [blockDate, setBlockDate] = useState('2026-12-22');
   const [blockStart, setBlockStart] = useState('08');
@@ -63,11 +61,72 @@ export default function CalendarPage() {
 
   const [pickerVal, setPickerVal] = useState<SelectedSlotValue>({
     date: '2026-12-18',
-    venueId: 'ven-3',
-    venueName: 'Ruang Seminar Lantai 2',
+    venueId: SAMPLE_VENUES[2]!.id,
+    venueName: SAMPLE_VENUES[2]!.name,
     startHour: 14,
     endHour: 16,
   });
+
+  useEffect(() => {
+    if (!backendConfigured || !isAuthenticated) return;
+    fetch('/api/calendar')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.venues?.length) {
+          setVenues(data.venues);
+          setBlockVenueId(data.venues[0].id);
+        }
+        if (Array.isArray(data?.slots)) {
+          setSlots(
+            data.slots.map(
+              (s: {
+                id: string;
+                venueId: string;
+                venueName: string;
+                startAt: string;
+                endAt: string;
+                slotType: 'HOLD' | 'CONFIRMED' | 'BLOCK' | 'RELEASED';
+                title: string;
+                organizationShort: string;
+                submissionId: string | null;
+              }) => {
+                const start = new Date(s.startAt);
+                const end = new Date(s.endAt);
+                const date = start.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+                const startHour = Number(
+                  start.toLocaleTimeString('en-GB', {
+                    hour: '2-digit',
+                    hour12: false,
+                    timeZone: 'Asia/Jakarta',
+                  }),
+                );
+                const endHour = Number(
+                  end.toLocaleTimeString('en-GB', {
+                    hour: '2-digit',
+                    hour12: false,
+                    timeZone: 'Asia/Jakarta',
+                  }),
+                );
+                return {
+                  id: s.id,
+                  venueId: s.venueId,
+                  venueName: s.venueName,
+                  date,
+                  startHour,
+                  endHour,
+                  timeLabel: `${String(startHour).padStart(2, '0')}.00 – ${String(endHour).padStart(2, '0')}.00 WIB`,
+                  status: s.slotType,
+                  title: s.title,
+                  organizationShort: s.organizationShort,
+                  submissionId: s.submissionId ?? undefined,
+                };
+              },
+            ),
+          );
+        }
+      })
+      .catch(() => undefined);
+  }, [backendConfigured, isAuthenticated]);
 
   const filteredSlots = useMemo(
     () => slots.filter((s) => venueFilter === 'ALL' || s.venueId === venueFilter),
@@ -79,25 +138,79 @@ export default function CalendarPage() {
     [filteredSlots, selectedDay],
   );
 
-  const handleAddBlock = (e: React.FormEvent) => {
+  const handleAddBlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    const venue = SAMPLE_VENUES.find((v) => v.id === blockVenueId) ?? SAMPLE_VENUES[0]!;
+    const startH = Number(blockStart);
+    const endH = Number(blockEnd);
+
+    // Fixes QA BUG-05: strictly validate endTime > startTime & non-empty reason
+    if (endH <= startH) {
+      toast.error('Jam selesai harus lebih besar dari jam mulai');
+      return;
+    }
+    if (!blockReason.trim()) {
+      toast.error('Alasan blokir Dekanat wajib diisi');
+      return;
+    }
+
+    const overlap = slots.find(
+      (s) =>
+        s.venueId === blockVenueId &&
+        s.date === blockDate &&
+        startH < s.endHour &&
+        endH > s.startHour,
+    );
+    if (overlap) {
+      toast.error(`${SYSTEM_MESSAGES.SCHEDULE_CONFLICT} (${overlap.title})`);
+      return;
+    }
+
+    const venue = venues.find((v) => v.id === blockVenueId) ?? venues[0]!;
+
+    if (backendConfigured && isAuthenticated) {
+      setSavingBlock(true);
+      try {
+        const res = await fetch('/api/calendar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            venueId: venue.id,
+            date: blockDate,
+            startTime: `${blockStart}:00`,
+            endTime: `${blockEnd}:00`,
+            title: `Blokir Dekanat: ${blockReason.trim()}`,
+            reason: blockReason.trim(),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          toast.error(data.error ?? 'Gagal menyimpan blokir gedung');
+          return;
+        }
+      } catch {
+        toast.error('Gagal terhubung ke server');
+        return;
+      } finally {
+        setSavingBlock(false);
+      }
+    }
+
     const newSlot: SampleVenueSlot = {
       id: `block-${Date.now()}`,
       venueId: venue.id,
       venueName: venue.name,
       date: blockDate,
-      startHour: Number(blockStart),
-      endHour: Number(blockEnd),
+      startHour: startH,
+      endHour: endH,
       timeLabel: `${blockStart}.00 – ${blockEnd}.00 WIB`,
       status: 'BLOCK',
-      title: `Blokir Dekanat: ${blockReason}`,
+      title: `Blokir Dekanat: ${blockReason.trim()}`,
       organizationShort: 'DEKANAT',
     };
     setSlots((prev) => [...prev, newSlot]);
     setSelectedDay(blockDate);
     setBlockOpen(false);
-    toast.success(previewToastMessage(`Gedung ${venue.name} diblokir pada ${blockDate}`));
+    toast.success(`Gedung ${venue.name} berhasil diblokir pada ${blockDate}`);
   };
 
   return (
@@ -145,8 +258,8 @@ export default function CalendarPage() {
 
           <div className="w-full md:w-72">
             <SelectField value={venueFilter} onChange={(e) => setVenueFilter(e.target.value)}>
-              <option value="ALL">Semua Gedung Fasilkom (5)</option>
-              {SAMPLE_VENUES.map((v) => (
+              <option value="ALL">Semua Gedung Fasilkom ({venues.length})</option>
+              {venues.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name}
                 </option>
@@ -171,31 +284,9 @@ export default function CalendarPage() {
                   <CalendarDays className="h-5 w-5 text-[#1E3A8A]" />
                   Desember 2026
                 </CardTitle>
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={() => toast.info(previewToastMessage('Navigasi bulan sebelumnya'))}
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setSelectedDay('2026-12-18')}
-                  >
-                    18 Des
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={() => toast.info(previewToastMessage('Navigasi bulan berikutnya'))}
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                </div>
+                <Button variant="outline" size="sm" onClick={() => setSelectedDay('2026-12-18')}>
+                  Fokus 18 Des
+                </Button>
               </CardHeader>
               <CardContent className="p-4">
                 <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-slate-400">
@@ -321,7 +412,12 @@ export default function CalendarPage() {
         <TabsContent value="grid">
           <Card>
             <CardContent className="p-5">
-              <VenueSlotPicker value={pickerVal} onChange={setPickerVal} />
+              <VenueSlotPicker
+                value={pickerVal}
+                onChange={setPickerVal}
+                venues={venues}
+                slots={slots}
+              />
             </CardContent>
           </Card>
         </TabsContent>
@@ -340,14 +436,11 @@ export default function CalendarPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleAddBlock} className="space-y-3.5">
+          <form onSubmit={(e) => void handleAddBlock(e)} className="space-y-3.5">
             <div className="space-y-1">
               <Label required>Gedung / Ruangan</Label>
-              <SelectField
-                value={blockVenueId}
-                onChange={(e) => setBlockVenueId(e.target.value)}
-              >
-                {SAMPLE_VENUES.map((v) => (
+              <SelectField value={blockVenueId} onChange={(e) => setBlockVenueId(e.target.value)}>
+                {venues.map((v) => (
                   <option key={v.id} value={v.id}>
                     {v.name}
                   </option>
@@ -376,7 +469,7 @@ export default function CalendarPage() {
               <div className="space-y-1">
                 <Label required>Jam Selesai</Label>
                 <SelectField value={blockEnd} onChange={(e) => setBlockEnd(e.target.value)}>
-                  {['10', '12', '14', '16', '18', '20', '21'].map((h) => (
+                  {['08', '10', '12', '14', '16', '18', '20', '21'].map((h) => (
                     <option key={h} value={h}>
                       {h}.00 WIB
                     </option>
@@ -396,7 +489,8 @@ export default function CalendarPage() {
               <Button variant="outline" type="button" onClick={() => setBlockOpen(false)}>
                 Batal
               </Button>
-              <Button variant="primary" type="submit">
+              <Button variant="primary" type="submit" disabled={savingBlock}>
+                {savingBlock && <Loader2 className="h-4 w-4 animate-spin" />}
                 Simpan Blokir Gedung
               </Button>
             </DialogFooter>

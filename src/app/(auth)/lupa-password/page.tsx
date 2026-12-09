@@ -1,27 +1,45 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, CheckCircle2, KeyRound, Mail } from 'lucide-react';
+import { CheckCircle2, KeyRound, Loader2, Mail } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
+import { createSupabaseBrowserClient, isSupabaseClientConfigured } from '@/lib/supabase/client';
 import { SYSTEM_MESSAGES } from '@/lib/status';
-import { previewToastMessage } from '@/lib/utils';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim()) {
       toast.error(SYSTEM_MESSAGES.REQUIRED_FIELD);
       return;
     }
-    setSent(true);
-    toast.success(previewToastMessage('Tautan atur ulang kata sandi dikirim'));
+
+    setLoading(true);
+    try {
+      if (isSupabaseClientConfigured()) {
+        const supabase = createSupabaseBrowserClient();
+        const redirectTo = `${window.location.origin}/reset-password`;
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+        if (error) {
+          toast.error(error.message);
+          return;
+        }
+      }
+      setSent(true);
+      toast.success('Permintaan tautan pemulihan kata sandi telah diproses');
+    } catch {
+      toast.error('Gagal mengirim tautan pemulihan');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -43,24 +61,18 @@ export default function ForgotPasswordPage() {
             <div>
               <p className="text-base font-extrabold text-emerald-900">Tautan Pemulihan Terkirim</p>
               <p className="mt-1 text-xs leading-relaxed text-emerald-800">
-                Jika email <strong>{email}</strong> terdaftar, tautan reset kata sandi telah dikirim
-                ke kotak masuk Anda.
+                Jika email <strong>{email}</strong> terdaftar pada sistem, tautan reset kata sandi
+                telah dikirim ke kotak masuk Anda.
               </p>
             </div>
             <div className="flex flex-col gap-2 pt-1">
-              <Button variant="primary" asChild>
-                <Link href="/reset-password">
-                  Pratinjau Halaman Reset Sandi
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
               <Button variant="outline" onClick={() => setSent(false)}>
                 Kirim ke Email Lain
               </Button>
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="forgot-email" required>
                 Email Terdaftar
@@ -77,17 +89,10 @@ export default function ForgotPasswordPage() {
                 />
               </div>
             </div>
-            <Button variant="primary" size="lg" type="submit" className="w-full">
+            <Button variant="primary" size="lg" type="submit" className="w-full" disabled={loading}>
+              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               Kirim Tautan Reset Sandi
             </Button>
-            <div className="text-center">
-              <Link
-                href="/reset-password"
-                className="text-xs font-semibold text-slate-500 hover:text-[#1E3A8A] hover:underline"
-              >
-                (Pratinjau UI) Buka langsung halaman Reset Password →
-              </Link>
-            </div>
           </form>
         )}
 

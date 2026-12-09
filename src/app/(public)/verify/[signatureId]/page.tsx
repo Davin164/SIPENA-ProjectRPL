@@ -21,7 +21,20 @@ import { QrCodeImage } from '@/components/shared/qr-signature-stamp';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { SAMPLE_SUBMISSIONS } from '@/lib/sample-data';
+import { SAMPLE_SUBMISSIONS, type SampleSubmission } from '@/lib/sample-data';
+
+type SampleSignature = SampleSubmission['signatures'][number];
+
+interface VerifyApiSubmission {
+  id: string;
+  code: string;
+  title: string;
+  organizationName: string;
+  eventDateLabel: string;
+  eventTimeLabel: string;
+  venueName: string;
+  signatures: SampleSignature[];
+}
 
 const GENERATED_PREVIEW_ID_REGEX = /^33333333-3333-4333-8333-[0-9a-f]{12}$/i;
 
@@ -38,11 +51,26 @@ export default function VerifySignatureDetailPage() {
   const signatureId = decodeURIComponent(params.signatureId ?? '').trim();
 
   const [origin, setOrigin] = useState('https://sipena-project-rpl.vercel.app');
+  const [apiRecord, setApiRecord] = useState<{
+    found: boolean;
+    signature?: SampleSignature;
+    submission?: VerifyApiSubmission;
+  } | null>(null);
+
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location.origin) {
       setOrigin(window.location.origin);
     }
-  }, []);
+    if (!signatureId) return;
+    fetch(`/api/verify/${encodeURIComponent(signatureId)}`)
+      .then(async (res) => {
+        const data = await res.json();
+        if (data?.source === 'database') {
+          setApiRecord(data);
+        }
+      })
+      .catch(() => undefined);
+  }, [signatureId]);
 
   // Search exact signature match across sample data
   const defaultSubmission = SAMPLE_SUBMISSIONS[0]!;
@@ -60,15 +88,18 @@ export default function VerifySignatureDetailPage() {
     }
   }
 
-  // Also recognize dynamically generated preview QR tokens from /profil & /telaah/[id]
+  // Prefer live database record if Supabase is active
   const isGeneratedPreviewId = !matchedSignature && GENERATED_PREVIEW_ID_REGEX.test(signatureId);
-  const isNotFound = !matchedSignature && !isGeneratedPreviewId;
+  const isNotFound = apiRecord ? !apiRecord.found : !matchedSignature && !isGeneratedPreviewId;
 
-  const activeSignature = matchedSignature ?? {
-    ...defaultSubmission.signatures[2]!,
-    id: signatureId,
-  };
-  const activeSubmission = matchedSignature ? matchedSubmission : defaultSubmission;
+  const activeSignature: SampleSignature =
+    apiRecord?.signature ??
+    matchedSignature ?? {
+      ...defaultSubmission.signatures[2]!,
+      id: signatureId,
+    };
+  const activeSubmission: VerifyApiSubmission =
+    apiRecord?.submission ?? (matchedSignature ? matchedSubmission : defaultSubmission);
   const fullVerifyUrl = `${origin}/verify/${encodeURIComponent(activeSignature.id)}`;
 
   // Real client-side SHA-256 verification + demo quick triggers
