@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 
 const prisma = new PrismaClient();
 
-const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD || '[SET-STRONG-PRIVATE-SEED-PASSWORD]';
+const INITIAL_PASSWORD = process.env.SEED_INITIAL_PASSWORD ?? '';
 
 // Deterministic UUIDs so re-running seed is 100% idempotent
 const IDS = {
@@ -133,6 +133,12 @@ async function ensureSupabaseAuthUsers(): Promise<Map<string, string>> {
     return emailToAuthId;
   }
 
+  if (!INITIAL_PASSWORD || INITIAL_PASSWORD.length < 12) {
+    throw new Error(
+      'SEED_INITIAL_PASSWORD env var (min. 12 characters) is required in .env.local before seeding Supabase Auth.',
+    );
+  }
+
   const supabaseAdmin = createClient(url, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
@@ -155,7 +161,7 @@ async function ensureSupabaseAuthUsers(): Promise<Map<string, string>> {
       const { data, error } = await supabaseAdmin.auth.admin.createUser({
         id: u.id,
         email: u.email,
-        password: DEMO_PASSWORD,
+        password: INITIAL_PASSWORD,
         email_confirm: true,
         app_metadata: { role: u.role },
         user_metadata: { name: u.name },
@@ -987,12 +993,15 @@ async function main() {
 
   console.log('\n✅ Seed complete!');
   console.log('------------------------------------------------------------');
-  console.log('Demo Credentials (Password for all accounts:', DEMO_PASSWORD, ')');
+  console.log('Seeded Accounts (using SEED_INITIAL_PASSWORD from .env.local):');
   console.log('  DEKANAT (Superadmin) : dekanat@fasilkom.unsri.ac.id');
   console.log('  PEMBINA              : pembina1@fasilkom.unsri.ac.id');
   console.log('  BEM                  : bem@fasilkom.unsri.ac.id');
   console.log('  ORMAWA (HIMSI)       : himsi@fasilkom.unsri.ac.id');
+  console.log('  ORMAWA (HIMSI Sekre) : sekretaris.himsi@fasilkom.unsri.ac.id');
+  console.log('  ORMAWA (HIMSI Bend)  : bendahara.himsi@fasilkom.unsri.ac.id');
   console.log('  ORMAWA (HMIF)        : hmif@fasilkom.unsri.ac.id');
+  console.log('  ORMAWA (ROBOTIKA)    : robotika@fasilkom.unsri.ac.id');
   console.log('------------------------------------------------------------');
 }
 
