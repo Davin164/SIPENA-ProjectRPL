@@ -118,7 +118,7 @@ export default function MasterOrganizationsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Master Organisasi / UKM"
-        description="Kelola daftar ORMAWA/UKM Fasilkom, aktivasi pendaftaran baru, dan penetapan Dosen Pembina."
+        description="Kelola daftar ORMAWA/UKM Fasilkom resmi, status keaktifan periode, dan penetapan Dosen Pembina oleh Superadmin Kampus."
         actions={
           <Button variant="primary" onClick={() => setAddOpen(true)}>
             <Plus className="h-4 w-4" />
