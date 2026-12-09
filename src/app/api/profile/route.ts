@@ -18,16 +18,35 @@ export async function PATCH(request: Request) {
   try {
     const body = await request.json();
 
-    // Password update action
+    // Password update action — requires old password verification
     if (body?.action === 'PASSWORD') {
+      const currentPassword = String(body?.currentPassword ?? '');
       const newPassword = String(body?.newPassword ?? '');
+      if (!currentPassword) {
+        return NextResponse.json({ error: 'Kata sandi saat ini wajib diisi' }, { status: 400 });
+      }
       if (newPassword.length < 8) {
         return NextResponse.json({ error: 'Kata sandi baru minimal 8 karakter' }, { status: 400 });
       }
+      if (newPassword === currentPassword) {
+        return NextResponse.json(
+          { error: 'Kata sandi baru tidak boleh sama dengan kata sandi lama' },
+          { status: 400 },
+        );
+      }
+
       const supabase = await createSupabaseServerClient();
+      const { error: verifyErr } = await supabase.auth.signInWithPassword({
+        email: auth.user.email,
+        password: currentPassword,
+      });
+      if (verifyErr) {
+        return NextResponse.json({ error: 'Kata sandi saat ini tidak sesuai' }, { status: 400 });
+      }
+
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) {
-        return NextResponse.json({ error: error.message }, { status: 400 });
+        return NextResponse.json({ error: 'Gagal memperbarui kata sandi' }, { status: 400 });
       }
       return NextResponse.json({ ok: true });
     }

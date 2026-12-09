@@ -11,8 +11,16 @@ const PROTECTED_PREFIXES = [
   '/dekanat',
 ];
 
+const AUTH_GUEST_ONLY_PATHS = ['/login', '/register'];
+
 function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
+function isGuestOnlyPath(pathname: string): boolean {
+  return AUTH_GUEST_ONLY_PATHS.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 }
@@ -21,19 +29,20 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
-  const databaseUrl = process.env.DATABASE_URL ?? '';
 
-  // Enforce SSR auth middleware once both Supabase API keys AND Postgres DATABASE_URL are configured
-  const configured =
+  const supabaseConfigured =
     supabaseUrl.startsWith('https://') &&
     !supabaseUrl.includes('your-project') &&
     supabaseAnonKey.length > 20 &&
-    !supabaseAnonKey.includes('your-supabase') &&
-    databaseUrl.startsWith('postgres') &&
-    !databaseUrl.includes('placeholder') &&
-    !databaseUrl.includes('[YOUR-DB-PASSWORD]');
+    !supabaseAnonKey.includes('your-supabase');
 
-  if (!configured) {
+  // Fail-closed: NEVER allow unauthenticated access to protected routes
+  if (!supabaseConfigured) {
+    if (isProtectedPath(pathname)) {
+      const loginUrl = new URL('/login', request.url);
+      loginUrl.searchParams.set('next', pathname);
+      return NextResponse.redirect(loginUrl);
+    }
     return NextResponse.next();
   }
 
@@ -60,6 +69,10 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  if (isGuestOnlyPath(pathname) && user) {
+    return NextResponse.redirect(new URL('/dashboard', request.url));
+  }
+
   if (isProtectedPath(pathname)) {
     if (!user) {
       const loginUrl = new URL('/login', request.url);
@@ -67,19 +80,25 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(loginUrl);
     }
 
-    // Fast edge RBAC using admin-managed app_metadata.role (NEVER user_metadata).
+    // Fail-closed edge RBAC using admin-managed app_metadata.role (NEVER user_metadata).
     // All API Route Handlers also perform authoritative PostgreSQL users.role verification.
     const role = (user.app_metadata?.role as string | undefined) ?? '';
 
-    if (pathname.startsWith('/dekanat') && role && role !== 'DEKANAT') {
+    if (pathname.startsWith('/dekanat') && role !== 'DEKANAT') {
       const deniedUrl = new URL('/dashboard', request.url);
       deniedUrl.searchParams.set('denied', 'dekanat');
       return NextResponse.redirect(deniedUrl);
     }
 
-    if (pathname.startsWith('/telaah') && role === 'ORMAWA') {
+    if (pathname.startsWith('/telaah') && !['PEMBINA', 'BEM', 'DEKANAT'].includes(role)) {
       const deniedUrl = new URL('/dashboard', request.url);
       deniedUrl.searchParams.set('denied', 'telaah');
+      return NextResponse.redirect(deniedUrl);
+    }
+
+    if (pathname === '/pengajuan/baru' && role !== 'ORMAWA') {
+      const deniedUrl = new URL('/dashboard', request.url);
+      deniedUrl.searchParams.set('denied', 'pengajuan');
       return NextResponse.redirect(deniedUrl);
     }
   }

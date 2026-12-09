@@ -30,6 +30,12 @@ export async function POST(
     if (!sub) {
       return NextResponse.json({ error: 'Pengajuan tidak ditemukan' }, { status: 404 });
     }
+    if (sub.status !== 'MENUNGGU_VERIFIKASI_LPJ_SPJ') {
+      return NextResponse.json(
+        { error: 'Pengajuan ini belum mengirim berkas LPJ/SPJ atau sudah selesai diverifikasi' },
+        { status: 400 },
+      );
+    }
 
     const ip = getClientIp(request);
     const isArchive = parsed.data.decision === 'ARCHIVE';

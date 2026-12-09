@@ -183,6 +183,29 @@ export async function POST(
           },
         });
 
+        // Notify next-stage reviewers automatically
+        if (stage === 'PEMBINA' || stage === 'BEM') {
+          const nextReviewerRole = stage === 'PEMBINA' ? 'BEM' : 'DEKANAT';
+          const nextReviewers = await tx.user.findMany({
+            where: { role: nextReviewerRole, isActive: true },
+            select: { id: true },
+          });
+          if (nextReviewers.length > 0) {
+            await tx.notification.createMany({
+              data: nextReviewers.map((rev) => ({
+                userId: rev.id,
+                title:
+                  nextReviewerRole === 'DEKANAT'
+                    ? `Siap Pengesahan Dekanat (${sub.code})`
+                    : `Antrean Telaah BEM (${sub.code})`,
+                message: `${sub.organization.shortName} — ${sub.title} telah ditandatangani ${stage} dan siap ditelaah.`,
+                href: `/telaah/${sub.id}`,
+                kind: 'ACTION',
+              })),
+            });
+          }
+        }
+
         return { submission: nextSub, signatureId: signature.id };
       }
 

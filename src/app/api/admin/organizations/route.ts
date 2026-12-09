@@ -58,6 +58,16 @@ export async function POST(request: Request) {
       );
     }
 
+    if (parsed.data.pembinaId) {
+      const pembinaUser = await prisma.user.findUnique({
+        where: { id: parsed.data.pembinaId },
+        select: { role: true, isActive: true },
+      });
+      if (!pembinaUser || pembinaUser.role !== 'PEMBINA' || !pembinaUser.isActive) {
+        return NextResponse.json({ error: 'Dosen Pembina yang dipilih tidak valid' }, { status: 400 });
+      }
+    }
+
     const created = await prisma.organization.create({
       data: {
         name: parsed.data.name,
@@ -99,12 +109,32 @@ export async function PATCH(request: Request) {
     if (!id) return NextResponse.json({ error: 'ID organisasi wajib diisi' }, { status: 400 });
 
     const data: Record<string, unknown> = {};
-    if (body.pembinaId !== undefined) data.pembinaId = body.pembinaId || null;
+    if (body.pembinaId !== undefined) {
+      if (body.pembinaId) {
+        const pembinaUser = await prisma.user.findUnique({
+          where: { id: String(body.pembinaId) },
+          select: { role: true, isActive: true },
+        });
+        if (!pembinaUser || pembinaUser.role !== 'PEMBINA' || !pembinaUser.isActive) {
+          return NextResponse.json(
+            { error: 'Dosen Pembina yang dipilih tidak valid atau nonaktif' },
+            { status: 400 },
+          );
+        }
+        data.pembinaId = String(body.pembinaId);
+      } else {
+        data.pembinaId = null;
+      }
+    }
     if (body.status && ['ACTIVE', 'PENDING', 'INACTIVE'].includes(body.status)) {
       data.status = body.status;
     }
 
-    const updated = await prisma.organization.update({ where: { id }, data });
+    const updated = await prisma.organization.update({
+      where: { id },
+      data,
+      include: { pembina: { select: { id: true, name: true } } },
+    });
     return NextResponse.json({ organization: updated });
   } catch (err) {
     console.error('[PATCH /api/admin/organizations]', err);
@@ -118,9 +148,13 @@ export async function DELETE(request: Request) {
 
   try {
     const { searchParams } = new URL(request.url);
-    const id = searchParams.get('id') ?? '';
-    const count = await prisma.eventSubmission.count({ where: { organizationId: id } });
-    if (count > 0) {
+    const id = searchParams.get('id')?.trim() ?? '';
+    if (!id) return NextResponse.json({ error: 'ID organisasi wajib disertakan' }, { status: 400 });
+    const [subCount, memberCount] = await Promise.all([
+      prisma.eventSubmission.count({ where: { organizationId: id } }),
+      prisma.user.count({ where: { organizationId: id } }),
+    ]);
+    if (subCount > 0 || memberCount > 0) {
       return NextResponse.json({ error: SYSTEM_MESSAGES.MASTER_IN_USE }, { status: 409 });
     }
     await prisma.organization.delete({ where: { id } });

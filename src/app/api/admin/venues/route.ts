@@ -10,10 +10,29 @@ export async function GET() {
 
   try {
     const venues = await prisma.venue.findMany({
-      include: { _count: { select: { slots: true, submissions: true } } },
+      include: {
+        _count: {
+          select: {
+            slots: { where: { isActive: true } },
+            submissions: true,
+          },
+        },
+      },
       orderBy: { name: 'asc' },
     });
-    return NextResponse.json({ venues });
+    return NextResponse.json({
+      venues: venues.map((v) => ({
+        id: v.id,
+        code: v.code,
+        name: v.name,
+        building: v.building,
+        campusArea: v.campusArea,
+        capacity: v.capacity,
+        isActive: v.isActive,
+        activeBookingsCount: v._count.slots,
+        submissionsCount: v._count.submissions,
+      })),
+    });
   } catch (err) {
     console.error('[GET /api/admin/venues]', err);
     return NextResponse.json({ error: 'Gagal memuat data gedung' }, { status: 500 });
@@ -71,7 +90,16 @@ export async function PATCH(request: Request) {
 
   try {
     const body = await request.json();
-    const id = String(body?.id ?? '');
+    const id = String(body?.id ?? '').trim();
+    if (!id) {
+      return NextResponse.json({ error: 'ID gedung wajib diisi' }, { status: 400 });
+    }
+    if (body.capacity !== undefined) {
+      const cap = Number(body.capacity);
+      if (!Number.isInteger(cap) || cap < 1 || cap > 5000) {
+        return NextResponse.json({ error: 'Kapasitas harus antara 1 hingga 5000 orang' }, { status: 400 });
+      }
+    }
     const updated = await prisma.venue.update({
       where: { id },
       data: {
@@ -92,9 +120,13 @@ export async function DELETE(request: Request) {
 
   try {
     const { searchParams } = new URL(request.url);
-    const id = searchParams.get('id') ?? '';
-    const count = await prisma.venueSlot.count({ where: { venueId: id } });
-    if (count > 0) {
+    const id = searchParams.get('id')?.trim() ?? '';
+    if (!id) return NextResponse.json({ error: 'ID gedung wajib disertakan' }, { status: 400 });
+    const [slotCount, subCount] = await Promise.all([
+      prisma.venueSlot.count({ where: { venueId: id } }),
+      prisma.eventSubmission.count({ where: { venueId: id } }),
+    ]);
+    if (slotCount > 0 || subCount > 0) {
       return NextResponse.json({ error: SYSTEM_MESSAGES.MASTER_IN_USE }, { status: 409 });
     }
     await prisma.venue.delete({ where: { id } });

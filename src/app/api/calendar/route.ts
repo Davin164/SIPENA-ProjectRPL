@@ -134,3 +134,56 @@ export async function POST(request: Request) {
     metric('sipena.calendar.block_duration_ms', performance.now() - startedAt);
   }
 }
+
+export async function DELETE(request: Request) {
+  const auth = await requireApiAuth(['DEKANAT']);
+  if (!auth.ok) return auth.response;
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id')?.trim() ?? '';
+    if (!id) {
+      return NextResponse.json({ error: 'ID slot wajib disertakan' }, { status: 400 });
+    }
+
+    const slot = await prisma.venueSlot.findUnique({
+      where: { id },
+      include: { venue: { select: { code: true, name: true } } },
+    });
+
+    if (!slot) {
+      return NextResponse.json({ error: 'Slot jadwal tidak ditemukan' }, { status: 404 });
+    }
+    if (slot.slotType !== 'BLOCK') {
+      return NextResponse.json(
+        { error: 'Hanya slot blokir Dekanat (BLOCK) yang dapat dibuka dari kalender' },
+        { status: 400 },
+      );
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.venueSlot.update({
+        where: { id: slot.id },
+        data: { isActive: false, slotType: 'RELEASED' },
+      });
+
+      await tx.activityLog.create({
+        data: {
+          actorId: auth.user.id,
+          actorName: auth.user.name,
+          actorRole: auth.user.role,
+          action: 'VENUE_SLOT_UNBLOCKED',
+          entity: 'venue_slots',
+          entityCode: slot.venue.code,
+          description: `Membuka blokir ${slot.venue.name} (${slot.title}).`,
+          ipAddress: getClientIp(request),
+        },
+      });
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error('[DELETE /api/calendar]', err);
+    return NextResponse.json({ error: 'Gagal membuka blokir jadwal gedung' }, { status: 500 });
+  }
+}

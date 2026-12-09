@@ -13,6 +13,22 @@ import { SYSTEM_MESSAGES } from '@/lib/status';
 import { serializeSubmission, SUBMISSION_FULL_INCLUDE } from '@/lib/submission-serializer';
 import { createSubmissionSchema } from '@/lib/validators';
 
+const VALID_SUBMISSION_STATUSES = new Set([
+  'DRAFT',
+  'REVIEW_PEMBINA',
+  'REVISI_PEMBINA',
+  'REVIEW_BEM',
+  'REVISI_BEM',
+  'REVIEW_DEKANAT',
+  'REVISI_DEKANAT',
+  'DISETUJUI',
+  'PELAKSANAAN',
+  'MENUNGGU_VERIFIKASI_LPJ_SPJ',
+  'REVISI_LPJ_SPJ',
+  'SELESAI_ARSIP',
+  'DIBATALKAN',
+]);
+
 export async function GET(request: Request) {
   const auth = await requireApiAuth(['ORMAWA', 'PEMBINA', 'BEM', 'DEKANAT']);
   if (!auth.ok) return auth.response;
@@ -40,6 +56,9 @@ export async function GET(request: Request) {
     }
 
     if (statusParam && statusParam !== 'ALL') {
+      if (!VALID_SUBMISSION_STATUSES.has(statusParam)) {
+        return NextResponse.json({ error: 'Filter status tidak valid' }, { status: 400 });
+      }
       where.status = statusParam as Prisma.EnumSubmissionStatusFilter<'EventSubmission'>;
     }
 
@@ -69,7 +88,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const startedAt = performance.now();
-  const auth = await requireApiAuth(['ORMAWA', 'DEKANAT']);
+  const auth = await requireApiAuth(['ORMAWA']);
   if (!auth.ok) return auth.response;
 
   try {
@@ -133,15 +152,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Organisasi tidak ditemukan' }, { status: 404 });
     }
 
-    const totalCount = await prisma.eventSubmission.count();
-    const code = `EVT-${new Date().getFullYear()}-${String(totalCount + 101).padStart(4, '0')}`;
     const ip = getClientIp(request);
+    const year = new Date().getFullYear();
 
     const created = await prisma.$transaction(
       async (tx) => {
+        // Collision-safe sequential code inside Serializable transaction
+        const latest = await tx.eventSubmission.findFirst({
+          where: { code: { startsWith: `EVT-${year}-` } },
+          orderBy: { code: 'desc' },
+          select: { code: true },
+        });
+        const lastSeq = latest ? Number(latest.code.split('-')[2] ?? 0) : 0;
+        const nextSeq = Number.isFinite(lastSeq) ? lastSeq + 1 : 1;
+        const code = `EVT-${year}-${String(nextSeq).padStart(4, '0')}`;
+
         // Explicit application-level overlap check first (provides rich conflict details),
         // reinforced by PostgreSQL EXCLUDE USING gist (venue_slots_no_overlap) for race conditions!
-        if (venue) {
+        if (venue && !data.asDraft) {
           const conflicting = await tx.venueSlot.findFirst({
             where: {
               venueId: venue.id,

@@ -63,10 +63,16 @@ export async function PATCH(request: Request) {
 
   try {
     const body = await request.json();
-    const id = String(body?.id ?? '');
+    const id = String(body?.id ?? '').trim();
+    if (!id) {
+      return NextResponse.json({ error: 'ID periode wajib diisi' }, { status: 400 });
+    }
+    const nextActive = typeof body?.isActive === 'boolean' ? body.isActive : true;
     const period = await prisma.$transaction(async (tx) => {
-      await tx.academicPeriod.updateMany({ data: { isActive: false } });
-      return tx.academicPeriod.update({ where: { id }, data: { isActive: true } });
+      if (nextActive) {
+        await tx.academicPeriod.updateMany({ data: { isActive: false } });
+      }
+      return tx.academicPeriod.update({ where: { id }, data: { isActive: nextActive } });
     });
     return NextResponse.json({ period });
   } catch (err) {

@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { metric } from '@vercel/functions';
 import { NextResponse } from 'next/server';
 import { getClientIp, requireApiAuth } from '@/lib/auth';
@@ -97,41 +96,52 @@ export async function POST(request: Request) {
       }
     }
 
-    // Create real Supabase Auth user with admin-controlled app_metadata.role
-    let userId: string = crypto.randomUUID();
-    if (isSupabaseAdminConfigured()) {
-      const admin = createSupabaseAdminClient();
-      const { data: authData, error: authErr } = await admin.auth.admin.createUser({
-        email: normalizedEmail,
-        password: data.password,
-        email_confirm: true,
-        app_metadata: { role: data.role },
-        user_metadata: { name: data.name },
-      });
-      if (authErr || !authData.user) {
-        return NextResponse.json(
-          { error: `Gagal membuat akun Supabase Auth: ${authErr?.message ?? 'Unknown error'}` },
-          { status: 400 },
-        );
-      }
-      userId = authData.user.id;
+    if (!isSupabaseAdminConfigured()) {
+      return NextResponse.json(
+        { error: 'Supabase Admin Auth belum dikonfigurasi pada server' },
+        { status: 503 },
+      );
     }
 
-    const created = await prisma.user.create({
-      data: {
-        id: userId,
-        email: normalizedEmail,
-        name: data.name,
-        role: data.role,
-        organizationId: data.role === 'ORMAWA' ? data.organizationId : null,
-        positionTitle: data.positionTitle,
-        phone: data.phone ?? '',
-        signerCode: data.signerCode ?? null,
-        hasSignatureSpecimen: data.role !== 'ORMAWA',
-        isActive: true,
-      },
-      include: { organization: { select: { id: true, name: true, shortName: true } } },
+    // Create real Supabase Auth user with admin-controlled app_metadata.role
+    const admin = createSupabaseAdminClient();
+    const { data: authData, error: authErr } = await admin.auth.admin.createUser({
+      email: normalizedEmail,
+      password: data.password,
+      email_confirm: true,
+      app_metadata: { role: data.role },
+      user_metadata: { name: data.name },
     });
+    if (authErr || !authData.user) {
+      return NextResponse.json(
+        { error: 'Gagal membuat akun autentikasi. Pastikan email belum terdaftar.' },
+        { status: 400 },
+      );
+    }
+    const userId = authData.user.id;
+
+    let created;
+    try {
+      created = await prisma.user.create({
+        data: {
+          id: userId,
+          email: normalizedEmail,
+          name: data.name,
+          role: data.role,
+          organizationId: data.role === 'ORMAWA' ? data.organizationId : null,
+          positionTitle: data.positionTitle,
+          phone: data.phone ?? '',
+          signerCode: data.signerCode ?? null,
+          hasSignatureSpecimen: data.role !== 'ORMAWA',
+          isActive: true,
+        },
+        include: { organization: { select: { id: true, name: true, shortName: true } } },
+      });
+    } catch (dbErr) {
+      // Rollback Supabase Auth user if database insert fails
+      await admin.auth.admin.deleteUser(userId).catch(() => undefined);
+      throw dbErr;
+    }
 
     await prisma.activityLog.create({
       data: {
@@ -183,8 +193,11 @@ export async function PATCH(request: Request) {
 
   try {
     const body = await request.json();
-    const id = String(body?.id ?? '');
-    const isActive = Boolean(body?.isActive);
+    const id = String(body?.id ?? '').trim();
+    if (!id || typeof body?.isActive !== 'boolean') {
+      return NextResponse.json({ error: 'Parameter ID dan status aktif wajib valid' }, { status: 400 });
+    }
+    const isActive = body.isActive;
 
     const target = await prisma.user.findUnique({
       where: { id },
@@ -218,6 +231,15 @@ export async function PATCH(request: Request) {
       where: { id },
       data: { isActive },
     });
+
+    if (isSupabaseAdminConfigured()) {
+      const admin = createSupabaseAdminClient();
+      await admin.auth.admin
+        .updateUserById(id, {
+          ban_duration: isActive ? 'none' : '876000h',
+        })
+        .catch(() => undefined);
+    }
 
     await prisma.activityLog.create({
       data: {
