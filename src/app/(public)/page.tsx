@@ -1,14 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
   Building2,
   CalendarDays,
+  CheckCircle2,
+  ChevronDown,
   Clock,
+  HelpCircle,
+  Image as ImageIcon,
   MapPin,
-  QrCode,
   Search,
   Users,
 } from 'lucide-react';
@@ -24,7 +26,6 @@ import {
 import { Input, SelectField } from '@/components/ui/input';
 import {
   PUBLIC_CAMPUS_EVENTS,
-  SAMPLE_VENUES,
   type PublicCampusEvent,
   type PublicEventPhase,
 } from '@/lib/sample-data';
@@ -51,31 +52,67 @@ const PHASE_META: Record<
   },
 };
 
+const LANDING_FAQS = [
+  {
+    q: 'Apa itu SiPENA Fasilkom Unsri?',
+    a: 'SiPENA (Sistem Pemberkasan & Penjadwalan Event) adalah portal resmi Fakultas Ilmu Komputer Universitas Sriwijaya untuk mengelola pengajuan proposal kegiatan ORMAWA/UKM, peminjaman gedung anti-bentrok, pengesahan tanda tangan QR digital berjenjang (Dosen Pembina, BEM, dan Dekanat), hingga publikasi agenda kegiatan kampus.',
+  },
+  {
+    q: 'Event apa saja yang ditampilkan pada halaman beranda ini?',
+    a: 'Hanya kegiatan ORMAWA/UKM yang proposalnya telah selesai disahkan oleh Dekanat dan berstatus Publish yang tampil di halaman publik. Acara yang masih berupa draft atau dalam proses revisi tidak ditampilkan ke publik.',
+  },
+  {
+    q: 'Bagaimana cara mendapatkan akun pengurus ORMAWA? Mengapa tidak ada tombol daftar?',
+    a: 'Demi menjaga keamanan dan privasi internal kampus, pendaftaran akun mandiri dinonaktifkan. Setiap ORMAWA/UKM dibatasi maksimal 5 akun pengurus inti aktif per periode kepengurusan. Pembuatan akun baru serta rotasi pengurus tiap tahun dilakukan langsung oleh Superadmin Kampus (Dekanat / Bagian Kemahasiswaan Fasilkom Unsri).',
+  },
+  {
+    q: 'Bagaimana SiPENA mencegah jadwal kegiatan dan pemakaian gedung bentrok?',
+    a: 'Setiap kali ORMAWA mengajukan jadwal ruangan, SiPENA otomatis mengunci slot tanggal dan jam ruangan tersebut (status HOLD selama penelaahan dan CONFIRMED setelah disahkan Dekanat) sehingga organisasi lain tidak dapat memesan ruangan pada jam yang bertabrakan.',
+  },
+  {
+    q: 'Bagaimana cara memeriksa keaslian proposal atau surat yang memiliki QR Code SiPENA?',
+    a: 'Pindai QR Code pada Lembar Pengesahan Digital menggunakan kamera ponsel, atau buka menu Verifikasi Dokumen di bagian atas halaman lalu masukkan ID Tanda Tangan (UUID). Anda juga dapat mengunggah salinan berkas PDF untuk mencocokkan sidik jari kriptografi SHA-256.',
+  },
+  {
+    q: 'Apakah mahasiswa umum harus login untuk melihat jadwal dan poster acara?',
+    a: 'Tidak perlu. Seluruh informasi event berstatus Publish, poster kegiatan, halaman Agenda Event, serta portal Verifikasi Dokumen QR dapat diakses secara terbuka tanpa login.',
+  },
+];
+
 export default function LandingPage() {
-  const router = useRouter();
   const [phaseFilter, setPhaseFilter] = useState<'ALL' | PublicEventPhase>('ALL');
   const [orgFilter, setOrgFilter] = useState('ALL');
   const [areaFilter, setAreaFilter] = useState('ALL');
   const [query, setQuery] = useState('');
   const [selectedEvent, setSelectedEvent] = useState<PublicCampusEvent | null>(null);
-  const [verifyCode, setVerifyCode] = useState('');
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
-  const ongoingEvents = useMemo(
-    () => PUBLIC_CAMPUS_EVENTS.filter((e) => e.phase === 'ONGOING'),
+  const publishedEvents = useMemo(
+    () => PUBLIC_CAMPUS_EVENTS.filter((e) => e.publishStatus === 'PUBLISHED'),
     [],
+  );
+
+  const posterEvents = useMemo(
+    () => publishedEvents.filter((e) => e.phase === 'ONGOING' || e.phase === 'UPCOMING'),
+    [publishedEvents],
+  );
+
+  const ongoingCount = useMemo(
+    () => publishedEvents.filter((e) => e.phase === 'ONGOING').length,
+    [publishedEvents],
   );
   const upcomingCount = useMemo(
-    () => PUBLIC_CAMPUS_EVENTS.filter((e) => e.phase === 'UPCOMING').length,
-    [],
+    () => publishedEvents.filter((e) => e.phase === 'UPCOMING').length,
+    [publishedEvents],
   );
   const pastCount = useMemo(
-    () => PUBLIC_CAMPUS_EVENTS.filter((e) => e.phase === 'PAST').length,
-    [],
+    () => publishedEvents.filter((e) => e.phase === 'PAST').length,
+    [publishedEvents],
   );
 
   const filteredEvents = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return PUBLIC_CAMPUS_EVENTS.filter((ev) => {
+    return publishedEvents.filter((ev) => {
       const matchPhase = phaseFilter === 'ALL' || ev.phase === phaseFilter;
       const matchOrg = orgFilter === 'ALL' || ev.organizationShort === orgFilter;
       const matchArea = areaFilter === 'ALL' || ev.campusArea === areaFilter;
@@ -87,130 +124,113 @@ export default function LandingPage() {
         ev.category.toLowerCase().includes(q);
       return matchPhase && matchOrg && matchArea && matchQ;
     });
-  }, [phaseFilter, orgFilter, areaFilter, query]);
-
-  const handleVerifySubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const target = verifyCode.trim() || '33333333-3333-4333-8333-333333333333';
-    router.push(`/verify/${encodeURIComponent(target)}`);
-  };
+  }, [publishedEvents, phaseFilter, orgFilter, areaFilter, query]);
 
   return (
     <div className="bg-[#F8FAFC]">
-      {/* 1. RINGKASAN PORTAL (CLEAN INSTITUTIONAL MASTHEAD) */}
-      <section className="border-b border-slate-200 bg-white">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:items-start lg:py-12">
-          {/* Left: Apa itu SiPENA */}
+      {/* 1. ABOUT WEB SiPENA */}
+      <section id="tentang" className="border-b border-slate-200 bg-white">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:items-center lg:py-12">
           <div className="space-y-4 lg:col-span-7">
             <p className="text-xs font-bold uppercase tracking-wider text-[#1E3A8A]">
               Fakultas Ilmu Komputer · Universitas Sriwijaya
             </p>
             <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-              Sistem Pengelolaan &amp; Penjadwalan Event ORMAWA
+              SiPENA — Portal Pemberkasan &amp; Publikasi Event ORMAWA
             </h1>
             <p className="max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-[15px]">
-              <strong>SiPENA</strong> adalah portal resmi pengajuan proposal kegiatan, peminjaman
-              gedung tanpa bentrok jadwal, pengesahan berjenjang (Dosen Pembina, BEM, Dekanat), dan
-              publikasi jadwal acara ORMAWA/UKM Fasilkom Unsri Tahun Akademik 2026/2027.
+              <strong>SiPENA</strong> adalah web resmi pengelolaan kegiatan organisasi mahasiswa
+              (ORMAWA &amp; UKM) Fasilkom Unsri. Sistem ini menyatukan pengajuan proposal kegiatan,
+              penguncian jadwal ruangan agar tidak bentrok, pengesahan tanda tangan QR digital
+              berjenjang (Dosen Pembina → BEM → Dekanat), hingga publikasi resmi event kampus yang
+              sudah disetujui.
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <Button variant="primary" asChild>
-                <Link href="/login">Masuk Portal Pengurus</Link>
+                <a href="#event-publish">Lihat Event Terpublikasi</a>
               </Button>
               <Button variant="outline" asChild>
-                <Link href="/verifikasi">
-                  <QrCode className="h-4 w-4 text-[#1E3A8A]" />
-                  Verifikasi Dokumen QR
-                </Link>
+                <a href="#poster-event">Galeri Poster</a>
               </Button>
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-1 px-2 py-2 text-sm font-semibold text-[#1E3A8A] hover:underline"
+              >
+                Masuk Portal Pengurus
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
           </div>
 
-          {/* Right: Ringkasan Aktivitas & Ruangan Hari Ini */}
-          <div className="rounded-[12px] border border-slate-200 bg-slate-50/70 p-4 lg:col-span-5">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <div>
-                <p className="text-xs font-bold text-slate-900">Ringkasan Agenda Kampus</p>
-                <p className="text-[11px] text-slate-500">Selasa, 8 Desember 2026</p>
-              </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-                {ongoingEvents.length} Sedang Berlangsung
-              </span>
-            </div>
-
-            <div className="mt-3 grid grid-cols-3 divide-x divide-slate-200 text-center">
-              <div className="px-2">
-                <p className="text-xl font-extrabold text-emerald-700">{ongoingEvents.length}</p>
-                <p className="text-[11px] font-medium text-slate-500">Hari Ini</p>
-              </div>
-              <div className="px-2">
-                <p className="text-xl font-extrabold text-[#1E3A8A]">{upcomingCount}</p>
-                <p className="text-[11px] font-medium text-slate-500">Akan Datang</p>
-              </div>
-              <div className="px-2">
-                <p className="text-xl font-extrabold text-slate-700">{pastCount}</p>
-                <p className="text-[11px] font-medium text-slate-500">Terlaksana</p>
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-2 border-t border-slate-200 pt-3">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                Berlangsung Hari Ini
-              </p>
-              {ongoingEvents.map((ev) => (
-                <button
-                  key={ev.id}
-                  type="button"
-                  onClick={() => setSelectedEvent(ev)}
-                  className="flex w-full items-start justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-left transition-colors hover:border-[#1E3A8A]/40"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-slate-900">{ev.title}</p>
-                    <p className="truncate text-[11px] text-slate-500">
-                      {ev.organizationShort} · {ev.venueName}
-                    </p>
-                  </div>
-                  <span className="shrink-0 font-mono text-[11px] font-semibold text-emerald-700">
-                    {ev.timeLabel.replace(' WIB', '')}
-                  </span>
-                </button>
-              ))}
-            </div>
+          <div className="rounded-[12px] border border-slate-200 bg-slate-50/80 p-5 lg:col-span-5">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#1E3A8A]">
+              Tentang Web Ini
+            </p>
+            <ul className="mt-3 space-y-3 text-xs leading-relaxed text-slate-600">
+              <li className="flex items-start gap-2.5">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                <span>
+                  <strong className="text-slate-900">Hanya Event Berstatus Publish:</strong> Setiap
+                  acara di halaman ini sudah disahkan resmi oleh Pembina, BEM, dan Dekanat beserta
+                  slot gedung yang terkonfirmasi.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                <span>
+                  <strong className="text-slate-900">Informasi Lengkap &amp; Poster:</strong>{' '}
+                  Mahasiswa umum dapat melihat jadwal pelaksanaan, lokasi ruangan, poster acara,
+                  dan rundown tanpa perlu login.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                <span>
+                  <strong className="text-slate-900">Akses Pengurus Tertutup:</strong> Akun pengaju
+                  ORMAWA dibatasi maksimal 5 pengurus inti per organisasi dan dikelola tiap periode
+                  oleh Superadmin Kampus.
+                </span>
+              </li>
+            </ul>
           </div>
         </div>
       </section>
 
-      {/* 2. DIREKTORI & JADWAL EVENT ORMAWA */}
-      <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      {/* 2. DAFTAR EVENT BERSTATUS PUBLISH */}
+      <section id="event-publish" className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
-              Daftar Event ORMAWA &amp; UKM Fasilkom
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                Status: Publish ({publishedEvents.length} Event)
+              </span>
+            </div>
+            <h2 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+              Event ORMAWA &amp; UKM Terpublikasi
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              Informasi kegiatan yang sedang berlangsung, terjadwal akan datang, serta arsip acara
-              yang sudah terlaksana.
+              Informasi resmi waktu, lokasi ruangan, penyelenggara, dan rincian acara yang telah
+              disahkan dan dipublikasikan.
             </p>
           </div>
           <Link
             href="/agenda"
             className="inline-flex items-center gap-1 text-sm font-semibold text-[#1E3A8A] hover:underline"
           >
-            Buka Halaman Agenda Penuh
+            Buka Agenda Penuh
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
         {/* Filter Controls */}
         <div className="mt-5 flex flex-col gap-3 rounded-[12px] border border-slate-200 bg-white p-3.5 lg:flex-row lg:items-center lg:justify-between">
-          {/* Status Tabs */}
           <div className="flex flex-wrap items-center gap-1">
             {(
               [
-                { key: 'ALL', label: `Semua (${PUBLIC_CAMPUS_EVENTS.length})` },
-                { key: 'ONGOING', label: `Sedang Berlangsung (${ongoingEvents.length})` },
+                { key: 'ALL', label: `Semua (${publishedEvents.length})` },
+                { key: 'ONGOING', label: `Sedang Berlangsung (${ongoingCount})` },
                 { key: 'UPCOMING', label: `Akan Datang (${upcomingCount})` },
                 { key: 'PAST', label: `Sudah Terlaksana (${pastCount})` },
               ] as const
@@ -231,14 +251,13 @@ export default function LandingPage() {
             ))}
           </div>
 
-          {/* Search & Dropdowns */}
           <div className="grid gap-2 sm:grid-cols-3 lg:w-[480px]">
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Cari acara..."
+                placeholder="Cari acara atau gedung..."
                 className="h-9 pl-8 text-xs"
               />
             </div>
@@ -266,12 +285,12 @@ export default function LandingPage() {
           </div>
         </div>
 
-        {/* Event List */}
+        {/* Published Event List */}
         {filteredEvents.length === 0 ? (
           <div className="mt-5 rounded-[12px] border border-slate-200 bg-white px-6 py-12 text-center">
             <p className="text-sm font-bold text-slate-900">Tidak ada event yang cocok</p>
             <p className="mt-1 text-xs text-slate-500">
-              Ubah kata kunci pencarian atau pilih status agenda lainnya.
+              Ubah kata kunci pencarian atau pilih filter status lainnya.
             </p>
             <Button
               variant="outline"
@@ -300,26 +319,34 @@ export default function LandingPage() {
                   )}
                 >
                   <div className="flex items-start gap-4">
-                    {/* Date Block */}
-                    <div
-                      className={cn(
-                        'flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-lg border text-center',
-                        ev.phase === 'ONGOING'
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                          : ev.phase === 'UPCOMING'
-                            ? 'border-blue-200 bg-blue-50/70 text-[#1E3A8A]'
-                            : 'border-slate-200 bg-slate-50 text-slate-600',
-                      )}
+                    {/* Small Poster Thumbnail + Date */}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedEvent(ev)}
+                      className="group relative h-20 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-900 text-left shadow-xs"
+                      title={`Lihat poster ${ev.title}`}
                     >
-                      <span className="text-lg font-extrabold leading-none">{ev.dayNumber}</span>
-                      <span className="mt-0.5 text-[10px] font-bold tracking-wider">
-                        {ev.monthShort}
-                      </span>
-                    </div>
+                      <img
+                        src={ev.posterUrl}
+                        alt={`Poster ${ev.title}`}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-x-0 bottom-0 bg-slate-950/75 px-1 py-0.5 text-center text-white">
+                        <span className="block text-xs font-extrabold leading-none">
+                          {ev.dayNumber}
+                        </span>
+                        <span className="block text-[9px] font-bold tracking-wider text-slate-200">
+                          {ev.monthShort}
+                        </span>
+                      </div>
+                    </button>
 
-                    {/* Event Details */}
+                    {/* Info Event: Kapan, Di mana, Penyelenggara, dll. */}
                     <div className="min-w-0 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-800">
+                          Publish
+                        </span>
                         <span
                           className={cn(
                             'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold',
@@ -329,30 +356,26 @@ export default function LandingPage() {
                           <span className={cn('h-1.5 w-1.5 rounded-full', meta.dotClass)} />
                           {meta.label}
                         </span>
-                        <span className="text-xs font-bold text-slate-700">
+                        <span className="text-xs font-bold text-slate-800">
                           {ev.organizationShort}
                         </span>
-                        <span className="text-xs text-slate-400">·</span>
+                        <span className="text-xs text-slate-300">·</span>
                         <span className="text-xs text-slate-500">{ev.category}</span>
-                        <span className="text-xs text-slate-400">·</span>
+                        <span className="text-xs text-slate-300">·</span>
                         <span className="text-xs text-slate-500">{ev.mode}</span>
                       </div>
 
                       <h3 className="text-base font-bold text-slate-900">{ev.title}</h3>
                       <p className="line-clamp-1 text-xs text-slate-600">{ev.summary}</p>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-xs text-slate-500">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-xs text-slate-600">
                         <span className="inline-flex items-center gap-1">
-                          <CalendarDays className="h-3.5 w-3.5 text-slate-400" />
-                          {ev.dateLabel}
+                          <CalendarDays className="h-3.5 w-3.5 text-[#1E3A8A]" />
+                          <strong>Kapan:</strong> {ev.dateLabel}, {ev.timeLabel}
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <Clock className="h-3.5 w-3.5 text-slate-400" />
-                          {ev.timeLabel}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                          {ev.venueName}
+                          <MapPin className="h-3.5 w-3.5 text-[#1E3A8A]" />
+                          <strong>Di mana:</strong> {ev.venueName} ({ev.campusArea})
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <Users className="h-3.5 w-3.5 text-slate-400" />
@@ -363,12 +386,8 @@ export default function LandingPage() {
                   </div>
 
                   <div className="flex shrink-0 items-center justify-end sm:pl-4">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSelectedEvent(ev)}
-                    >
-                      Detail &amp; Rundown
+                    <Button variant="outline" size="sm" onClick={() => setSelectedEvent(ev)}>
+                      Poster &amp; Detail
                     </Button>
                   </div>
                 </div>
@@ -378,188 +397,255 @@ export default function LandingPage() {
         )}
       </section>
 
-      {/* 3. STATUS GEDUNG FASILKOM */}
-      <section className="mx-auto max-w-6xl px-4 pb-10 sm:px-6">
-        <div className="overflow-hidden rounded-[12px] border border-slate-200 bg-white">
-          <div className="flex flex-col justify-between gap-2 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center">
+      {/* 3. POSTER EVENT-EVENT TERPUBLIKASI */}
+      <section id="poster-event" className="border-y border-slate-200 bg-white py-10">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
             <div>
-              <h2 className="text-base font-extrabold text-slate-900">
-                Gedung &amp; Ruangan Terkelola di SiPENA
+              <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#1E3A8A]">
+                <ImageIcon className="h-3.5 w-3.5" />
+                Publikasi Visual Kampus
+              </p>
+              <h2 className="mt-1 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+                Poster Event ORMAWA
               </h2>
-              <p className="text-xs text-slate-500">
-                Pemakaian ruangan dikunci per slot jam agar tidak terjadi bentrok antar ORMAWA.
-              </p>
-            </div>
-            <Link
-              href="/login"
-              className="text-xs font-semibold text-[#1E3A8A] hover:underline"
-            >
-              Masuk untuk mengajukan jadwal ruangan →
-            </Link>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-100 bg-slate-50 font-semibold text-slate-500">
-                <tr>
-                  <th className="px-5 py-3">Gedung / Ruangan</th>
-                  <th className="px-4 py-3">Lokasi</th>
-                  <th className="px-4 py-3">Kapasitas</th>
-                  <th className="px-4 py-3">Status Hari Ini</th>
-                  <th className="px-5 py-3">Jadwal Terdekat</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {SAMPLE_VENUES.map((venue) => {
-                  const liveEv = ongoingEvents.find((e) => e.venueName === venue.name);
-                  const nextEv = PUBLIC_CAMPUS_EVENTS.find(
-                    (e) => e.phase === 'UPCOMING' && e.venueName === venue.name,
-                  );
-
-                  return (
-                    <tr key={venue.id} className="hover:bg-slate-50/60">
-                      <td className="px-5 py-3.5">
-                        <p className="font-bold text-slate-900">{venue.name}</p>
-                        <p className="font-mono text-[11px] text-slate-400">{venue.code}</p>
-                      </td>
-                      <td className="px-4 py-3.5 text-slate-600">{venue.building}</td>
-                      <td className="px-4 py-3.5 font-semibold text-slate-800">
-                        {venue.capacity} orang
-                      </td>
-                      <td className="px-4 py-3.5">
-                        {liveEv ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-                            Dipakai ({liveEv.organizationShort})
-                          </span>
-                        ) : (
-                          <span className="text-slate-500">Tidak ada acara hari ini</span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5 text-slate-600">
-                        {nextEv ? (
-                          <span>
-                            <strong>{nextEv.dateLabel.split(',')[1]?.trim()}</strong> ·{' '}
-                            {nextEv.organizationShort} ({nextEv.timeLabel})
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">Tersedia untuk diajukan</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. VERIFIKASI DOKUMEN RINGKAS */}
-      <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
-        <div className="flex flex-col justify-between gap-4 rounded-[12px] border border-slate-200 bg-white p-5 md:flex-row md:items-center">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[#1E3A8A]">
-              <QrCode className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">
-                Verifikasi Keaslian Lembar Pengesahan Digital
-              </h3>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Masukkan ID Tanda Tangan dari QR proposal ORMAWA untuk memeriksa keabsahan dokumen.
+              <p className="mt-1 text-sm text-slate-500">
+                Poster resmi kegiatan yang sedang berlangsung dan akan datang. Klik poster untuk
+                memperbesar dan melihat detail lengkap.
               </p>
             </div>
           </div>
 
-          <form onSubmit={handleVerifySubmit} className="flex w-full gap-2 md:w-auto">
-            <Input
-              value={verifyCode}
-              onChange={(e) => setVerifyCode(e.target.value)}
-              placeholder="ID Tanda Tangan (UUID)..."
-              className="h-9 font-mono text-xs md:w-72"
-            />
-            <Button variant="primary" size="sm" type="submit" className="shrink-0">
-              Cek Dokumen
-            </Button>
-          </form>
-        </div>
-      </section>
+          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {posterEvents.map((ev) => {
+              const meta = PHASE_META[ev.phase];
+              return (
+                <button
+                  key={ev.id}
+                  type="button"
+                  onClick={() => setSelectedEvent(ev)}
+                  className="group relative flex aspect-[3/4] w-full flex-col justify-between overflow-hidden rounded-[14px] border border-slate-200 bg-slate-900 text-left shadow-sm transition-all hover:-translate-y-1 hover:shadow-lg"
+                >
+                  {/* Poster Artwork */}
+                  <img
+                    src={ev.posterUrl}
+                    alt={`Poster ${ev.title}`}
+                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
 
-      {/* EVENT DETAIL & RUNDOWN DIALOG */}
-      <Dialog open={!!selectedEvent} onOpenChange={(open) => !open && setSelectedEvent(null)}>
-        <DialogContent className="max-w-lg">
-          {selectedEvent && (
-            <>
-              <DialogHeader>
-                <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                  <span
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold',
-                      PHASE_META[selectedEvent.phase].badgeClass,
-                    )}
-                  >
+                  {/* Top + Bottom Scrim for Sharp Readability */}
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/15 to-slate-950/95" />
+
+                  {/* Poster Top Strip */}
+                  <div className="relative z-10 flex items-center justify-between gap-2 p-4">
+                    <span className="inline-flex items-center rounded-md bg-white/95 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-[#1E3A8A] shadow-xs">
+                      {ev.organizationShort} · FASILKOM
+                    </span>
                     <span
                       className={cn(
-                        'h-1.5 w-1.5 rounded-full',
-                        PHASE_META[selectedEvent.phase].dotClass,
+                        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold shadow-xs',
+                        ev.phase === 'ONGOING'
+                          ? 'border-emerald-300 bg-emerald-500 text-white'
+                          : 'border-white/30 bg-slate-900/80 text-white',
                       )}
-                    />
-                    {PHASE_META[selectedEvent.phase].label}
-                  </span>
-                  <span className="font-mono text-xs font-semibold text-slate-400">
-                    {selectedEvent.code}
-                  </span>
-                </div>
-                <DialogTitle>{selectedEvent.title}</DialogTitle>
-                <DialogDescription>{selectedEvent.organizationName}</DialogDescription>
-              </DialogHeader>
-
-              <div className="space-y-4 text-sm">
-                <p className="leading-relaxed text-slate-600">{selectedEvent.summary}</p>
-
-                <div className="grid gap-3 rounded-[10px] border border-slate-200 bg-slate-50 p-3.5 text-xs sm:grid-cols-2">
-                  <div className="flex items-start gap-2">
-                    <CalendarDays className="mt-0.5 h-4 w-4 text-[#1E3A8A]" />
-                    <div>
-                      <p className="text-slate-400">Waktu Pelaksanaan</p>
-                      <p className="font-bold text-slate-900">{selectedEvent.dateLabel}</p>
-                      <p className="text-slate-600">{selectedEvent.timeLabel}</p>
-                    </div>
+                    >
+                      <span
+                        className={cn(
+                          'h-1.5 w-1.5 rounded-full',
+                          ev.phase === 'ONGOING' ? 'bg-white' : 'bg-amber-400',
+                        )}
+                      />
+                      {meta.label}
+                    </span>
                   </div>
-                  <div className="flex items-start gap-2">
-                    <Building2 className="mt-0.5 h-4 w-4 text-[#1E3A8A]" />
-                    <div>
-                      <p className="text-slate-400">Tempat &amp; Mode</p>
-                      <p className="font-bold text-slate-900">{selectedEvent.venueName}</p>
-                      <p className="text-slate-600">
-                        {selectedEvent.mode} · {selectedEvent.participants} peserta
+
+                  {/* Poster Bottom Typography */}
+                  <div className="relative z-10 space-y-2.5 p-5 text-white">
+                    <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-amber-300">
+                      <span>{ev.category}</span>
+                      <span>·</span>
+                      <span>{ev.mode}</span>
+                      <span>·</span>
+                      <span>PUBLISH</span>
+                    </div>
+
+                    <h3 className="text-lg font-extrabold leading-snug text-white">{ev.title}</h3>
+
+                    <div className="space-y-1 border-t border-white/15 pt-2.5 text-xs text-slate-200">
+                      <p className="flex items-center gap-1.5">
+                        <CalendarDays className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                        <span>
+                          {ev.dateLabel} · {ev.timeLabel}
+                        </span>
+                      </p>
+                      <p className="flex items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                        <span className="truncate">{ev.venueName}</span>
                       </p>
                     </div>
-                  </div>
-                </div>
 
-                <div>
-                  <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
-                    Susunan Acara
-                  </p>
-                  <div className="divide-y divide-slate-100 rounded-[10px] border border-slate-200">
-                    {selectedEvent.rundown.map((item) => (
-                      <div
-                        key={`${item.time}-${item.activity}`}
-                        className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
-                      >
-                        <span className="shrink-0 font-mono font-semibold text-[#1E3A8A]">
-                          {item.time}
-                        </span>
-                        <span className="flex-1 font-medium text-slate-800">{item.activity}</span>
-                        <span className="text-slate-400">{item.pic}</span>
-                      </div>
-                    ))}
+                    <p className="pt-1 text-[11px] font-bold text-amber-300 group-hover:underline">
+                      Lihat Poster Penuh &amp; Rundown →
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* 4. FAQ WEB SiPENA */}
+      <section id="faq" className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
+        <div className="text-center">
+          <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#1E3A8A]">
+            <HelpCircle className="h-3.5 w-3.5" />
+            Bantuan &amp; Informasi
+          </p>
+          <h2 className="mt-1 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+            FAQ — Pertanyaan yang Sering Diajukan
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Penjelasan singkat mengenai penggunaan dan aturan portal SiPENA Fasilkom Unsri.
+          </p>
+        </div>
+
+        <div className="mt-6 divide-y divide-slate-200 overflow-hidden rounded-[12px] border border-slate-200 bg-white">
+          {LANDING_FAQS.map((item, idx) => {
+            const isOpen = openFaqIdx === idx;
+            return (
+              <div key={item.q}>
+                <button
+                  type="button"
+                  onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                  className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-slate-50"
+                  aria-expanded={isOpen}
+                >
+                  <span className="text-sm font-bold text-slate-900">{item.q}</span>
+                  <ChevronDown
+                    className={cn(
+                      'h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200',
+                      isOpen && 'rotate-180 text-[#1E3A8A]',
+                    )}
+                  />
+                </button>
+                {isOpen && (
+                  <div className="border-t border-slate-100 bg-slate-50/60 px-5 py-4 text-sm leading-relaxed text-slate-600">
+                    {item.a}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* MODAL POSTER PENUH & DETAIL EVENT */}
+      <Dialog open={!!selectedEvent} onOpenChange={(open) => !open && setSelectedEvent(null)}>
+        <DialogContent className="max-w-3xl">
+          {selectedEvent && (
+            <div className="grid gap-5 md:grid-cols-12">
+              {/* Left: Full Poster Preview */}
+              <div className="md:col-span-5">
+                <div className="relative flex aspect-[3/4] w-full flex-col justify-between overflow-hidden rounded-[12px] border border-slate-200 bg-slate-900">
+                  <img
+                    src={selectedEvent.posterUrl}
+                    alt={`Poster ${selectedEvent.title}`}
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/70 via-transparent to-slate-950/90" />
+                  <div className="relative z-10 p-3">
+                    <span className="inline-flex rounded bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-[#1E3A8A]">
+                      {selectedEvent.organizationShort} · FASILKOM UNSRI
+                    </span>
+                  </div>
+                  <div className="relative z-10 space-y-1 p-4 text-white">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                      {selectedEvent.category} · {selectedEvent.mode}
+                    </p>
+                    <p className="text-sm font-extrabold leading-snug">{selectedEvent.title}</p>
+                    <p className="text-[11px] text-slate-200">
+                      {selectedEvent.dateLabel} · {selectedEvent.timeLabel}
+                    </p>
                   </div>
                 </div>
               </div>
-            </>
+
+              {/* Right: Complete Info & Rundown */}
+              <div className="flex flex-col justify-between space-y-4 md:col-span-7">
+                <div className="space-y-4">
+                  <DialogHeader>
+                    <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
+                        Publish · {selectedEvent.publishedAt}
+                      </span>
+                      <span
+                        className={cn(
+                          'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold',
+                          PHASE_META[selectedEvent.phase].badgeClass,
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'h-1.5 w-1.5 rounded-full',
+                            PHASE_META[selectedEvent.phase].dotClass,
+                          )}
+                        />
+                        {PHASE_META[selectedEvent.phase].label}
+                      </span>
+                    </div>
+                    <DialogTitle>{selectedEvent.title}</DialogTitle>
+                    <DialogDescription>
+                      {selectedEvent.organizationName} · {selectedEvent.code}
+                    </DialogDescription>
+                  </DialogHeader>
+
+                  <p className="text-sm leading-relaxed text-slate-600">{selectedEvent.summary}</p>
+
+                  <div className="grid gap-3 rounded-[10px] border border-slate-200 bg-slate-50 p-3.5 text-xs sm:grid-cols-2">
+                    <div className="flex items-start gap-2">
+                      <Clock className="mt-0.5 h-4 w-4 text-[#1E3A8A]" />
+                      <div>
+                        <p className="text-slate-400">Kapan</p>
+                        <p className="font-bold text-slate-900">{selectedEvent.dateLabel}</p>
+                        <p className="text-slate-600">{selectedEvent.timeLabel}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-2">
+                      <Building2 className="mt-0.5 h-4 w-4 text-[#1E3A8A]" />
+                      <div>
+                        <p className="text-slate-400">Di mana</p>
+                        <p className="font-bold text-slate-900">{selectedEvent.venueName}</p>
+                        <p className="text-slate-600">
+                          Kampus {selectedEvent.campusArea} · {selectedEvent.mode} (
+                          {selectedEvent.participants} peserta)
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
+                      Susunan Acara (Rundown)
+                    </p>
+                    <div className="divide-y divide-slate-100 rounded-[10px] border border-slate-200">
+                      {selectedEvent.rundown.map((item) => (
+                        <div
+                          key={`${item.time}-${item.activity}`}
+                          className="flex items-center justify-between gap-3 px-3.5 py-2 text-xs"
+                        >
+                          <span className="shrink-0 font-mono font-semibold text-[#1E3A8A]">
+                            {item.time}
+                          </span>
+                          <span className="flex-1 font-medium text-slate-800">{item.activity}</span>
+                          <span className="text-slate-400">{item.pic}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           )}
         </DialogContent>
       </Dialog>
