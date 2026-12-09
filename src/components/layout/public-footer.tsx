@@ -30,10 +30,7 @@ export function PublicFooter() {
             Verifikasi Dokumen
           </Link>
           <Link href="/login" className="hover:text-[#1E3A8A]">
-            Masuk
-          </Link>
-          <Link href="/register" className="hover:text-[#1E3A8A]">
-            Daftar ORMAWA
+            Masuk Portal
           </Link>
         </div>
       </div>

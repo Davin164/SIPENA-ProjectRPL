@@ -119,15 +119,11 @@ export default function LandingPage() {
                 <Link href="/login">Masuk Portal Pengurus</Link>
               </Button>
               <Button variant="outline" asChild>
-                <Link href="/register">Daftar Akun ORMAWA</Link>
+                <Link href="/verifikasi">
+                  <QrCode className="h-4 w-4 text-[#1E3A8A]" />
+                  Verifikasi Dokumen QR
+                </Link>
               </Button>
-              <Link
-                href="/verifikasi"
-                className="inline-flex items-center gap-1.5 px-2 py-2 text-sm font-semibold text-[#1E3A8A] hover:underline"
-              >
-                <QrCode className="h-4 w-4" />
-                Verifikasi Dokumen QR
-              </Link>
             </div>
           </div>
 

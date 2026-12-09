@@ -61,11 +61,8 @@ export function PublicNavbar() {
           <Button variant="ghost" size="sm" asChild>
             <Link href="/dashboard">Pratinjau Dashboard</Link>
           </Button>
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/login">Masuk</Link>
-          </Button>
           <Button variant="primary" size="sm" asChild>
-            <Link href="/register">Daftar ORMAWA</Link>
+            <Link href="/login">Masuk</Link>
           </Button>
         </div>
 
@@ -97,19 +94,10 @@ export function PublicNavbar() {
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
             <Button variant="outline" size="sm" asChild onClick={() => setMobileOpen(false)}>
-              <Link href="/login">Masuk</Link>
+              <Link href="/dashboard">Pratinjau Dashboard</Link>
             </Button>
             <Button variant="primary" size="sm" asChild onClick={() => setMobileOpen(false)}>
-              <Link href="/register">Daftar ORMAWA</Link>
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="col-span-2"
-              asChild
-              onClick={() => setMobileOpen(false)}
-            >
-              <Link href="/dashboard">Buka Pratinjau Dashboard</Link>
+              <Link href="/login">Masuk</Link>
             </Button>
           </div>
         </div>
