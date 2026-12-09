@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import { Toaster } from 'sonner';
-import { RolePreviewProvider } from '@/components/providers/role-preview-provider';
+import { AuthProvider } from '@/components/providers/auth-provider';
 import './globals.css';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -33,10 +33,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       suppressHydrationWarning
     >
       <body className="min-h-screen font-sans">
-        <RolePreviewProvider>
+        <AuthProvider>
           {children}
           <Toaster position="bottom-right" richColors closeButton />
-        </RolePreviewProvider>
+        </AuthProvider>
       </body>
     </html>
   );

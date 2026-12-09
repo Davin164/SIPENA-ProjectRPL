@@ -20,6 +20,7 @@ import {
   Globe,
   History,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -34,7 +35,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { useRolePreview } from '@/components/providers/role-preview-provider';
+import { useAuth } from '@/components/providers/auth-provider';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -46,9 +47,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { SAMPLE_NOTIFICATIONS, SAMPLE_SUBMISSIONS } from '@/lib/sample-data';
 import { ROLE_LABELS, SYSTEM_MESSAGES, type UserRole } from '@/lib/status';
 import { cn } from '@/lib/utils';
+import type { NotificationItem, SubmissionItem } from '@/types/sipena';
 
 interface NavItem {
   label: string;
@@ -62,14 +63,26 @@ interface NavGroup {
   items: NavItem[];
 }
 
-function getNavForRole(role: UserRole): NavGroup[] {
+interface LiveCounts {
+  submissions: number;
+  reviewQueue: number;
+  lpjQueue: number;
+  unreadNotifications: number;
+}
+
+function getNavForRole(role: UserRole, counts: LiveCounts): NavGroup[] {
   if (role === 'ORMAWA') {
     return [
       {
         section: 'Menu Utama',
         items: [
           { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-          { label: 'Pengajuan Saya', href: '/pengajuan', icon: FileText, badge: 4 },
+          {
+            label: 'Pengajuan Saya',
+            href: '/pengajuan',
+            icon: FileText,
+            badge: counts.submissions > 0 ? counts.submissions : undefined,
+          },
           { label: 'Ajukan Event Baru', href: '/pengajuan/baru', icon: FilePlus2 },
           { label: 'Kalender Gedung', href: '/kalender', icon: CalendarDays },
         ],
@@ -77,7 +90,12 @@ function getNavForRole(role: UserRole): NavGroup[] {
       {
         section: 'Akun & Info',
         items: [
-          { label: 'Notifikasi', href: '/notifikasi', icon: Bell, badge: 3 },
+          {
+            label: 'Notifikasi',
+            href: '/notifikasi',
+            icon: Bell,
+            badge: counts.unreadNotifications > 0 ? counts.unreadNotifications : undefined,
+          },
           { label: 'Profil & Akun', href: '/profil', icon: UserCircle2 },
         ],
       },
@@ -94,30 +112,45 @@ function getNavForRole(role: UserRole): NavGroup[] {
             label: 'Antrean Telaah',
             href: '/telaah',
             icon: ClipboardCheck,
-            badge: role === 'PEMBINA' ? 2 : 2,
+            badge: counts.reviewQueue > 0 ? counts.reviewQueue : undefined,
           },
           { label: 'Kalender Gedung', href: '/kalender', icon: CalendarDays },
         ],
       },
       {
-        section: 'Akun & Spesimen',
+        section: 'Akun & Stempel QR',
         items: [
-          { label: 'Notifikasi', href: '/notifikasi', icon: Bell, badge: 2 },
-          { label: 'Profil & Spesimen TTD', href: '/profil', icon: UserCircle2 },
+          {
+            label: 'Notifikasi',
+            href: '/notifikasi',
+            icon: Bell,
+            badge: counts.unreadNotifications > 0 ? counts.unreadNotifications : undefined,
+          },
+          { label: 'Profil & Stempel QR', href: '/profil', icon: UserCircle2 },
         ],
       },
     ];
   }
 
-  // DEKANAT
+  // DEKANAT (Superadmin Kampus)
   return [
     {
       section: 'Otorisasi & Monitor',
       items: [
         { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-        { label: 'Antrean Pengesahan', href: '/telaah', icon: Stamp, badge: 1 },
+        {
+          label: 'Antrean Pengesahan',
+          href: '/telaah',
+          icon: Stamp,
+          badge: counts.reviewQueue > 0 ? counts.reviewQueue : undefined,
+        },
         { label: 'Semua Pengajuan', href: '/dekanat/pengajuan', icon: FolderKanban },
-        { label: 'Verifikasi LPJ / SPJ', href: '/dekanat/lpj', icon: FileSpreadsheet, badge: 1 },
+        {
+          label: 'Verifikasi LPJ / SPJ',
+          href: '/dekanat/lpj',
+          icon: FileSpreadsheet,
+          badge: counts.lpjQueue > 0 ? counts.lpjQueue : undefined,
+        },
         { label: 'Kalender & Blokir', href: '/kalender', icon: CalendarDays },
         { label: 'Laporan & Rekap', href: '/dekanat/laporan', icon: BarChart3 },
       ],
@@ -136,8 +169,13 @@ function getNavForRole(role: UserRole): NavGroup[] {
     {
       section: 'Akun',
       items: [
-        { label: 'Notifikasi', href: '/notifikasi', icon: Bell, badge: 3 },
-        { label: 'Profil & Spesimen TTD', href: '/profil', icon: UserCircle2 },
+        {
+          label: 'Notifikasi',
+          href: '/notifikasi',
+          icon: Bell,
+          badge: counts.unreadNotifications > 0 ? counts.unreadNotifications : undefined,
+        },
+        { label: 'Profil & Stempel QR', href: '/profil', icon: UserCircle2 },
       ],
     },
   ];
@@ -161,15 +199,13 @@ const SEGMENT_LABELS: Record<string, string> = {
   'log-aktivitas': 'Log Aktivitas & TTD',
   pengaturan: 'Pengaturan',
   notifikasi: 'Notifikasi',
-  profil: 'Profil & Spesimen TTD',
+  profil: 'Profil & Stempel QR',
 };
-
-const ALL_ROLES: UserRole[] = ['ORMAWA', 'PEMBINA', 'BEM', 'DEKANAT'];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { role, user, setRole, backendConfigured, isAuthenticated, signOut } = useRolePreview();
+  const { user, role, isLoading, isAuthenticated, signOut } = useAuth();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -177,24 +213,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [notifications, setNotifications] = useState(SAMPLE_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [submissions, setSubmissions] = useState<SubmissionItem[]>([]);
+
+  // Redirect unauthenticated visitors immediately to /login
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    }
+  }, [isLoading, isAuthenticated, pathname, router]);
 
   useEffect(() => {
-    if (!backendConfigured || !isAuthenticated) return;
-    fetch('/api/notifications')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.notifications) setNotifications(data.notifications);
-      })
-      .catch(() => undefined);
-  }, [backendConfigured, isAuthenticated]);
+    if (!isAuthenticated) return;
+    let active = true;
 
-  const isForbiddenRoute =
-    (pathname.startsWith('/dekanat') && role !== 'DEKANAT') ||
-    (pathname.startsWith('/telaah') && role === 'ORMAWA');
+    Promise.all([
+      fetch('/api/notifications', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      fetch('/api/submissions', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ]).then(([notifData, subData]) => {
+      if (!active) return;
+      if (Array.isArray(notifData?.notifications)) {
+        setNotifications(notifData.notifications);
+      }
+      if (Array.isArray(subData?.submissions)) {
+        setSubmissions(subData.submissions);
+      }
+    });
 
-  const navGroups = useMemo(() => getNavForRole(role), [role]);
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, pathname]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -207,6 +260,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !n.isRead).length,
+    [notifications],
+  );
+
+  const liveCounts = useMemo<LiveCounts>(() => {
+    const targetReviewStatus =
+      role === 'PEMBINA'
+        ? 'REVIEW_PEMBINA'
+        : role === 'BEM'
+          ? 'REVIEW_BEM'
+          : role === 'DEKANAT'
+            ? 'REVIEW_DEKANAT'
+            : null;
+    return {
+      submissions: submissions.length,
+      reviewQueue: targetReviewStatus
+        ? submissions.filter((s) => s.status === targetReviewStatus).length
+        : 0,
+      lpjQueue: submissions.filter((s) => s.status === 'MENUNGGU_VERIFIKASI_LPJ_SPJ').length,
+      unreadNotifications: unreadCount,
+    };
+  }, [submissions, role, unreadCount]);
+
+  const navGroups = useMemo(
+    () => (role ? getNavForRole(role, liveCounts) : []),
+    [role, liveCounts],
+  );
+
   const breadcrumbs = useMemo(() => {
     const segs = pathname.split('/').filter(Boolean);
     return segs.map((seg, idx) => ({
@@ -218,20 +300,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return SAMPLE_SUBMISSIONS.slice(0, 5);
-    return SAMPLE_SUBMISSIONS.filter(
-      (s) =>
-        s.title.toLowerCase().includes(q) ||
-        s.code.toLowerCase().includes(q) ||
-        s.organizationShort.toLowerCase().includes(q) ||
-        s.venueName.toLowerCase().includes(q),
-    );
-  }, [searchQuery]);
+    if (!q) return submissions.slice(0, 6);
+    return submissions
+      .filter(
+        (s) =>
+          s.title.toLowerCase().includes(q) ||
+          s.code.toLowerCase().includes(q) ||
+          s.organizationShort.toLowerCase().includes(q) ||
+          s.venueName.toLowerCase().includes(q),
+      )
+      .slice(0, 8);
+  }, [searchQuery, submissions]);
 
-  const handleRoleSwitch = (nextRole: UserRole) => {
-    setRole(nextRole);
-    toast.info(`Pratinjau peran beralih ke ${ROLE_LABELS[nextRole].name}`);
-  };
+  if (isLoading || !isAuthenticated || !user || !role) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
+        <div className="flex flex-col items-center gap-3 text-slate-500">
+          <Loader2 className="h-7 w-7 animate-spin text-[#1E3A8A]" />
+          <p className="text-sm font-semibold">Memverifikasi sesi SiPENA...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const isForbiddenRoute =
+    (pathname.startsWith('/dekanat') && role !== 'DEKANAT') ||
+    (pathname.startsWith('/telaah') && role === 'ORMAWA') ||
+    (pathname === '/pengajuan/baru' && role !== 'ORMAWA');
 
   const renderSidebarNav = (isMobile = false) => (
     <div className="flex h-full flex-col">
@@ -292,7 +387,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 {ROLE_LABELS[role].name}
               </span>
-              <span className="h-2 w-2 rounded-full bg-emerald-500" title="Aktif" />
+              <span className="h-2 w-2 rounded-full bg-emerald-500" title="Sesi Aktif" />
             </div>
             <p className="mt-1.5 truncate text-xs font-bold text-slate-900">{user.name}</p>
             <p className="truncate text-[11px] text-slate-500">
@@ -347,9 +442,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <span
                         className={cn(
                           'rounded-full px-2 py-0.5 text-[11px] font-bold',
-                          active
-                            ? 'bg-white/20 text-white'
-                            : 'bg-blue-50 text-[#1E3A8A]',
+                          active ? 'bg-white/20 text-white' : 'bg-blue-50 text-[#1E3A8A]',
                         )}
                       >
                         {item.badge}
@@ -371,7 +464,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             'flex items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#1E3A8A]',
             collapsed && !isMobile && 'justify-center',
           )}
-          title="Ke Landing Page Publik"
+          title="Ke Portal Publik"
         >
           <Globe className="h-4 w-4 shrink-0" />
           {(!collapsed || isMobile) && <span>Lihat Portal Publik</span>}
@@ -440,9 +533,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </nav>
             </div>
 
-            {/* Right: Search + Role Switcher + Bell + Profile */}
+            {/* Right: Search + Bell + Profile */}
             <div className="flex items-center gap-2">
-              {/* Quick Search Trigger */}
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
@@ -454,27 +546,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   Ctrl K
                 </kbd>
               </button>
-
-              {/* Role Switcher (shown ONLY when Supabase backend is not yet configured) */}
-              {!backendConfigured && (
-                <div className="hidden items-center gap-0.5 rounded-[9px] border border-blue-200/80 bg-blue-50/70 p-0.5 md:flex">
-                  {ALL_ROLES.map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      onClick={() => handleRoleSwitch(r)}
-                      className={cn(
-                        'rounded-[7px] px-2.5 py-1 text-[11px] font-bold transition-all',
-                        role === r
-                          ? 'bg-[#1E3A8A] text-white shadow-sm'
-                          : 'text-slate-600 hover:bg-white/70 hover:text-[#1E3A8A]',
-                      )}
-                    >
-                      {ROLE_LABELS[r].short}
-                    </button>
-                  ))}
-                </div>
-              )}
 
               {/* Bell Notification Dropdown */}
               <div className="relative">
@@ -501,46 +572,56 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <p className="text-sm font-bold text-slate-900">
                         Notifikasi ({unreadCount} baru)
                       </p>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-                          if (backendConfigured && isAuthenticated) {
-                            await fetch('/api/notifications', {
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await fetch('/api/notifications', {
                               method: 'PATCH',
                               headers: { 'Content-Type': 'application/json' },
                               body: JSON.stringify({ all: true }),
-                            }).catch(() => undefined);
-                          }
-                          toast.success('Semua notifikasi ditandai sudah dibaca');
-                        }}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#1E3A8A] hover:underline"
-                      >
-                        <CheckCheck className="h-3.5 w-3.5" />
-                        Tandai semua
-                      </button>
+                            });
+                            if (res.ok) {
+                              setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+                              toast.success('Semua notifikasi ditandai sudah dibaca');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#1E3A8A] hover:underline"
+                        >
+                          <CheckCheck className="h-3.5 w-3.5" />
+                          Tandai semua
+                        </button>
+                      )}
                     </div>
                     <div className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
-                      {notifications.map((n) => (
-                        <Link
-                          key={n.id}
-                          href={n.href}
-                          onClick={() => setNotifOpen(false)}
-                          className={cn(
-                            'block px-4 py-3 transition-colors hover:bg-slate-50',
-                            !n.isRead && 'bg-blue-50/40',
-                          )}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="text-xs font-bold text-slate-900">{n.title}</p>
-                            {!n.isRead && (
-                              <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#1E3A8A]" />
+                      {notifications.length === 0 ? (
+                        <p className="px-4 py-6 text-center text-xs text-slate-500">
+                          Belum ada notifikasi.
+                        </p>
+                      ) : (
+                        notifications.slice(0, 8).map((n) => (
+                          <Link
+                            key={n.id}
+                            href={n.href}
+                            onClick={() => setNotifOpen(false)}
+                            className={cn(
+                              'block px-4 py-3 transition-colors hover:bg-slate-50',
+                              !n.isRead && 'bg-blue-50/40',
                             )}
-                          </div>
-                          <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{n.message}</p>
-                          <p className="mt-1 text-[10px] font-medium text-slate-400">{n.time}</p>
-                        </Link>
-                      ))}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-xs font-bold text-slate-900">{n.title}</p>
+                              {!n.isRead && (
+                                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#1E3A8A]" />
+                              )}
+                            </div>
+                            <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">
+                              {n.message}
+                            </p>
+                            <p className="mt-1 text-[10px] font-medium text-slate-400">{n.time}</p>
+                          </Link>
+                        ))
+                      )}
                     </div>
                     <div className="border-t border-slate-100 p-2.5 text-center">
                       <Link
@@ -572,9 +653,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       .map((w) => w[0])
                       .join('')}
                   </div>
-                  <div className="hidden max-w-[120px] leading-tight xl:block">
+                  <div className="hidden max-w-[140px] leading-tight xl:block">
                     <p className="truncate text-xs font-bold text-slate-900">{user.name}</p>
-                    <p className="truncate text-[10px] text-slate-500">{ROLE_LABELS[role].short}</p>
+                    <p className="truncate text-[10px] text-slate-500">
+                      {ROLE_LABELS[role].short}
+                    </p>
                   </div>
                   <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
                 </button>
@@ -592,7 +675,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                       >
                         <UserCircle2 className="h-4 w-4 text-slate-400" />
-                        Profil &amp; Spesimen TTD
+                        Profil &amp; Stempel QR
                       </Link>
                       <Link
                         href="/"
@@ -600,7 +683,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                       >
                         <Globe className="h-4 w-4 text-slate-400" />
-                        Landing Page Publik
+                        Portal Publik
                       </Link>
                       <button
                         type="button"
@@ -608,7 +691,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           setUserMenuOpen(false);
                           await signOut();
                           toast.success('Anda telah keluar dari sesi SiPENA');
-                          router.push('/login');
+                          router.replace('/login');
                         }}
                         className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
                       >
@@ -621,30 +704,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           </div>
-
-          {/* Mobile Role Switcher Strip (only before Supabase Auth is configured) */}
-          {!backendConfigured && (
-            <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-blue-50/50 px-4 py-1.5 md:hidden">
-              <span className="text-[10px] font-bold uppercase tracking-wide text-[#1E3A8A]">
-                Peran UI:
-              </span>
-              <div className="flex items-center gap-1 overflow-x-auto">
-                {ALL_ROLES.map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => handleRoleSwitch(r)}
-                    className={cn(
-                      'rounded-md px-2 py-0.5 text-[11px] font-bold',
-                      role === r ? 'bg-[#1E3A8A] text-white' : 'bg-white text-slate-600',
-                    )}
-                  >
-                    {ROLE_LABELS[r].short}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </header>
 
         {/* Page Body (with strict RBAC guard) */}
@@ -691,7 +750,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 autoFocus
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Ketik judul, EVT-2026-..., HIMSI, Aula..."
+                placeholder="Ketik judul, kode EVT, organisasi, atau gedung..."
                 className="pl-9"
               />
             </div>
@@ -728,7 +787,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               ))}
               {searchResults.length === 0 && (
                 <p className="py-8 text-center text-sm text-slate-500">
-                  Tidak ada pengajuan yang cocok dengan &ldquo;{searchQuery}&rdquo;.
+                  {searchQuery.trim()
+                    ? `Tidak ada pengajuan yang cocok dengan "${searchQuery}".`
+                    : 'Belum ada data pengajuan.'}
                 </p>
               )}
             </div>

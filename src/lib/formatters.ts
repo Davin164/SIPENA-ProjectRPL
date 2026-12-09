@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { Prisma } from '@prisma/client';
-import type { PublicEventPhase } from '@/lib/sample-data';
+import type { PublicEventPhase } from '@/types/sipena';
 
 const TZ = 'Asia/Jakarta';
 

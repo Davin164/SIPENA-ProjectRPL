@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { FileCheck2, Menu, X } from 'lucide-react';
+import { FileCheck2, LayoutDashboard, Menu, X } from 'lucide-react';
 import { useState } from 'react';
+import { useAuth } from '@/components/providers/auth-provider';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -16,6 +17,7 @@ const NAV_LINKS = [
 
 export function PublicNavbar() {
   const pathname = usePathname();
+  const { isAuthenticated } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
@@ -57,14 +59,20 @@ export function PublicNavbar() {
           })}
         </nav>
 
-        {/* Desktop Actions */}
+        {/* Desktop Action */}
         <div className="hidden items-center gap-2 md:flex">
-          <Button variant="ghost" size="sm" asChild>
-            <Link href="/dashboard">Pratinjau Dashboard</Link>
-          </Button>
-          <Button variant="primary" size="sm" asChild>
-            <Link href="/login">Masuk</Link>
-          </Button>
+          {isAuthenticated ? (
+            <Button variant="primary" size="sm" asChild>
+              <Link href="/dashboard">
+                <LayoutDashboard className="h-4 w-4" />
+                Dashboard
+              </Link>
+            </Button>
+          ) : (
+            <Button variant="primary" size="sm" asChild>
+              <Link href="/login">Masuk</Link>
+            </Button>
+          )}
         </div>
 
         {/* Mobile Toggle */}
@@ -93,13 +101,31 @@ export function PublicNavbar() {
               </Link>
             ))}
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
-            <Button variant="outline" size="sm" asChild onClick={() => setMobileOpen(false)}>
-              <Link href="/dashboard">Pratinjau Dashboard</Link>
-            </Button>
-            <Button variant="primary" size="sm" asChild onClick={() => setMobileOpen(false)}>
-              <Link href="/login">Masuk</Link>
-            </Button>
+          <div className="mt-3 border-t border-slate-100 pt-3">
+            {isAuthenticated ? (
+              <Button
+                variant="primary"
+                size="sm"
+                className="w-full"
+                asChild
+                onClick={() => setMobileOpen(false)}
+              >
+                <Link href="/dashboard">
+                  <LayoutDashboard className="h-4 w-4" />
+                  Buka Dashboard
+                </Link>
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                size="sm"
+                className="w-full"
+                asChild
+                onClick={() => setMobileOpen(false)}
+              >
+                <Link href="/login">Masuk Portal Pengurus</Link>
+              </Button>
+            )}
           </div>
         </div>
       )}

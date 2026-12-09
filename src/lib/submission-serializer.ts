@@ -9,7 +9,7 @@ import {
   getDayAndMonthParts,
   parseRundown,
 } from '@/lib/formatters';
-import type { PublicCampusEvent, SampleSubmission } from '@/lib/sample-data';
+import type { PublicCampusEvent, SubmissionItem } from '@/types/sipena';
 
 export const SUBMISSION_FULL_INCLUDE = {
   organization: {
@@ -39,12 +39,12 @@ export type SubmissionWithRelations = Prisma.EventSubmissionGetPayload<{
   include: typeof SUBMISSION_FULL_INCLUDE;
 }>;
 
-export function serializeSubmission(sub: SubmissionWithRelations): SampleSubmission {
+export function serializeSubmission(sub: SubmissionWithRelations): SubmissionItem {
   const latestRev = sub.reviews.find((r) => r.decision === 'REVISE');
   const pembinaApprove = sub.reviews.find((r) => r.stage === 'PEMBINA' && r.decision === 'APPROVE');
   const bemApprove = sub.reviews.find((r) => r.stage === 'BEM' && r.decision === 'APPROVE');
 
-  const timeline: SampleSubmission['timeline'] = [
+  const timeline: SubmissionItem['timeline'] = [
     {
       id: `tl-create-${sub.id}`,
       kind: 'STATUS',
@@ -93,16 +93,21 @@ export function serializeSubmission(sub: SubmissionWithRelations): SampleSubmiss
     code: sub.code,
     title: sub.title,
     description: sub.description,
+    category: sub.category,
     organizationId: sub.organization.id,
     organizationName: sub.organization.name,
     organizationShort: sub.organization.shortName,
     targetParticipants: sub.targetParticipants,
     eventMode: sub.eventMode,
     onlineLink: sub.onlineLink ?? undefined,
+    startAtIso: sub.startAt.toISOString(),
+    endAtIso: sub.endAt.toISOString(),
     eventDateLabel: formatDateId(sub.startAt),
     eventTimeLabel: formatTimeRangeWib(sub.startAt, sub.endAt),
+    venueId: sub.venue?.id ?? null,
     venueName: sub.venue?.name ?? 'Daring (Online)',
     venueCode: sub.venue?.code ?? undefined,
+    campusArea: sub.venue?.campusArea ?? 'Daring',
     slotStatus: sub.slot?.isActive ? sub.slot.slotType : undefined,
     status: sub.status,
     phase: sub.phase === 'LPJ_SPJ' ? 'LPJ' : 'PROPOSAL',
@@ -111,7 +116,9 @@ export function serializeSubmission(sub: SubmissionWithRelations): SampleSubmiss
     updatedAtLabel: formatDateTimeWib(sub.updatedAt),
     revisionDeadlineDays,
     lpjDeadlineLabel: sub.lpjDeadlineAt ? formatShortDateId(sub.lpjDeadlineAt) : undefined,
-    lpjOverdue: sub.lpjDeadlineAt ? sub.lpjDeadlineAt.getTime() < now && sub.status !== 'SELESAI_ARSIP' : false,
+    lpjOverdue: sub.lpjDeadlineAt
+      ? sub.lpjDeadlineAt.getTime() < now && sub.status !== 'SELESAI_ARSIP'
+      : false,
     pembinaNote: pembinaApprove?.notes ?? undefined,
     bemNote: bemApprove?.notes ?? undefined,
     latestRevisionNote: latestRev
@@ -132,6 +139,7 @@ export function serializeSubmission(sub: SubmissionWithRelations): SampleSubmiss
       isSigned: d.isSigned,
       signedStage: d.signedStage ?? undefined,
       sha256: d.sha256,
+      storagePath: d.storagePath,
       uploadedAt: formatDateTimeWib(d.createdAt),
       uploadedBy: d.uploadedBy.name,
       notes: d.notes ?? '',
@@ -141,6 +149,7 @@ export function serializeSubmission(sub: SubmissionWithRelations): SampleSubmiss
       stage: sig.stage,
       signerName: sig.signerName,
       signerTitle: sig.signerTitle,
+      signerCode: sig.signerCode,
       signedAt: formatDateTimeWib(sig.signedAt),
       sha256: sig.sha256,
       documentVersion: sig.documentVersion,

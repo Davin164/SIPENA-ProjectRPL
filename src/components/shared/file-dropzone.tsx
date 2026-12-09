@@ -10,15 +10,7 @@ export interface UploadedFileMeta {
   fileName: string;
   fileSizeBytes: number;
   sha256: string;
-  storagePath?: string | null;
-}
-
-async function computeClientSha256(file: File): Promise<string> {
-  const buf = await file.arrayBuffer();
-  const hashBuf = await crypto.subtle.digest('SHA-256', buf);
-  return Array.from(new Uint8Array(hashBuf))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+  storagePath: string;
 }
 
 export function FileDropzone({
@@ -70,29 +62,25 @@ export function FileDropzone({
         body: formData,
       });
 
-      if (res.ok) {
-        const uploaded = (await res.json()) as UploadedFileMeta;
-        setSelectedName(uploaded.fileName);
-        setSelectedSize(`${(uploaded.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB`);
-        onFileSelected?.(uploaded);
-        toast.success(`Berkas "${uploaded.fileName}" berhasil diunggah & di-hash SHA-256`);
+      const payload = await res.json().catch(() => null);
+      if (!res.ok || !payload?.sha256 || !payload?.storagePath) {
+        const msg = payload?.error ?? 'Gagal mengunggah berkas PDF ke penyimpanan server';
+        setErrorMsg(msg);
+        toast.error(msg);
+        onFileSelected?.(null);
         return;
       }
 
-      // If backend not yet configured (503/401), compute real SHA-256 locally in browser
-      const localSha = await computeClientSha256(file);
-      const localMeta: UploadedFileMeta = {
-        fileName: file.name,
-        fileSizeBytes: file.size,
-        sha256: localSha,
-        storagePath: null,
-      };
-      setSelectedName(file.name);
-      setSelectedSize(`${(file.size / (1024 * 1024)).toFixed(2)} MB`);
-      onFileSelected?.(localMeta);
-      toast.success(`Berkas "${file.name}" dipilih (SHA-256 terhitung)`);
+      const uploaded = payload as UploadedFileMeta;
+      setSelectedName(uploaded.fileName);
+      setSelectedSize(`${(uploaded.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB`);
+      onFileSelected?.(uploaded);
+      toast.success(`Berkas "${uploaded.fileName}" berhasil diunggah & di-hash SHA-256`);
     } catch {
-      setErrorMsg('Gagal memproses berkas PDF');
+      const msg = 'Gagal terhubung ke server unggah berkas';
+      setErrorMsg(msg);
+      toast.error(msg);
+      onFileSelected?.(null);
     } finally {
       setUploading(false);
     }
@@ -109,7 +97,7 @@ export function FileDropzone({
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-slate-900">{selectedName}</p>
-              <p className="text-xs text-slate-500">{selectedSize ?? 'PDF valid'} · Siap dikirim</p>
+              <p className="text-xs text-slate-500">{selectedSize ?? 'PDF valid'} · Tersimpan aman</p>
             </div>
           </div>
           <button
