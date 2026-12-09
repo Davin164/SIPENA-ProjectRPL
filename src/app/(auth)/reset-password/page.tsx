@@ -28,13 +28,15 @@ export default function ResetPasswordPage() {
 
     setLoading(true);
     try {
-      if (isSupabaseClientConfigured()) {
-        const supabase = createSupabaseBrowserClient();
-        const { error } = await supabase.auth.updateUser({ password });
-        if (error) {
-          toast.error(error.message);
-          return;
-        }
+      if (!isSupabaseClientConfigured()) {
+        toast.error('Layanan autentikasi belum dikonfigurasi pada server');
+        return;
+      }
+      const supabase = createSupabaseBrowserClient();
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) {
+        toast.error('Tautan pemulihan tidak valid atau sudah kedaluwarsa. Minta tautan baru.');
+        return;
       }
       setDone(true);
       toast.success('Kata sandi berhasil diperbarui');

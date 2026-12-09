@@ -24,11 +24,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input, SelectField } from '@/components/ui/input';
-import {
-  PUBLIC_CAMPUS_EVENTS,
-  type PublicCampusEvent,
-  type PublicEventPhase,
-} from '@/lib/sample-data';
+import type { PublicCampusEvent, PublicEventPhase } from '@/types/sipena';
 import { cn } from '@/lib/utils';
 
 const PHASE_META: Record<
@@ -76,7 +72,8 @@ const LANDING_FAQS = [
 ];
 
 export default function LandingPage() {
-  const [eventsSource, setEventsSource] = useState<PublicCampusEvent[]>(PUBLIC_CAMPUS_EVENTS);
+  const [eventsSource, setEventsSource] = useState<PublicCampusEvent[]>([]);
+  const [loadingEvents, setLoadingEvents] = useState(true);
   const [phaseFilter, setPhaseFilter] = useState<'ALL' | PublicEventPhase>('ALL');
   const [orgFilter, setOrgFilter] = useState('ALL');
   const [areaFilter, setAreaFilter] = useState('ALL');
@@ -85,15 +82,21 @@ export default function LandingPage() {
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
   useEffect(() => {
-    fetch('/api/public/events')
+    fetch('/api/public/events', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (Array.isArray(data?.events) && data.events.length > 0) {
+        if (Array.isArray(data?.events)) {
           setEventsSource(data.events);
         }
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => setLoadingEvents(false));
   }, []);
+
+  const orgOptions = useMemo(
+    () => Array.from(new Set(eventsSource.map((e) => e.organizationShort))).sort(),
+    [eventsSource],
+  );
 
   const publishedEvents = useMemo(
     () => eventsSource.filter((e) => e.publishStatus === 'PUBLISHED'),
@@ -275,10 +278,11 @@ export default function LandingPage() {
               className="h-9 text-xs"
             >
               <option value="ALL">Semua ORMAWA</option>
-              <option value="HIMSI">HIMSI</option>
-              <option value="HMIF">HMIF</option>
-              <option value="BEM">BEM Fasilkom</option>
-              <option value="ROBOTIKA">UKM Robotika</option>
+              {orgOptions.map((short) => (
+                <option key={short} value={short}>
+                  {short}
+                </option>
+              ))}
             </SelectField>
             <SelectField
               value={areaFilter}
@@ -294,7 +298,11 @@ export default function LandingPage() {
         </div>
 
         {/* Published Event List */}
-        {filteredEvents.length === 0 ? (
+        {loadingEvents ? (
+          <div className="mt-5 rounded-[12px] border border-slate-200 bg-white px-6 py-12 text-center text-sm text-slate-500">
+            Memuat daftar event terpublikasi dari database SiPENA...
+          </div>
+        ) : filteredEvents.length === 0 ? (
           <div className="mt-5 rounded-[12px] border border-slate-200 bg-white px-6 py-12 text-center">
             <p className="text-sm font-bold text-slate-900">Tidak ada event yang cocok</p>
             <p className="mt-1 text-xs text-slate-500">

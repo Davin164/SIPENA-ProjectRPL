@@ -24,14 +24,16 @@ export default function ForgotPasswordPage() {
 
     setLoading(true);
     try {
-      if (isSupabaseClientConfigured()) {
-        const supabase = createSupabaseBrowserClient();
-        const redirectTo = `${window.location.origin}/reset-password`;
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
-        if (error) {
-          toast.error(error.message);
-          return;
-        }
+      if (!isSupabaseClientConfigured()) {
+        toast.error('Layanan autentikasi belum dikonfigurasi pada server');
+        return;
+      }
+      const supabase = createSupabaseBrowserClient();
+      const redirectTo = `${window.location.origin}/reset-password`;
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+      if (error) {
+        toast.error('Gagal mengirim tautan pemulihan. Periksa kembali alamat email Anda.');
+        return;
       }
       setSent(true);
       toast.success('Permintaan tautan pemulihan kata sandi telah diproses');

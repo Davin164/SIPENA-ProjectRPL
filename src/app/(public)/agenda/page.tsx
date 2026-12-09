@@ -1,7 +1,7 @@
 'use client';
 
 import { Building2, CalendarDays, Clock, MapPin, Search, Users } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -11,11 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input, SelectField } from '@/components/ui/input';
-import {
-  PUBLIC_CAMPUS_EVENTS,
-  type PublicCampusEvent,
-  type PublicEventPhase,
-} from '@/lib/sample-data';
+import type { PublicCampusEvent, PublicEventPhase } from '@/types/sipena';
 import { cn } from '@/lib/utils';
 
 const PHASE_LABELS: Record<PublicEventPhase, { label: string; cls: string; dot: string }> = {
@@ -37,15 +33,34 @@ const PHASE_LABELS: Record<PublicEventPhase, { label: string; cls: string; dot: 
 };
 
 export default function PublicAgendaPage() {
+  const [eventsSource, setEventsSource] = useState<PublicCampusEvent[]>([]);
+  const [loadingEvents, setLoadingEvents] = useState(true);
   const [phase, setPhase] = useState<'ALL' | PublicEventPhase>('ALL');
   const [orgFilter, setOrgFilter] = useState('ALL');
   const [areaFilter, setAreaFilter] = useState('ALL');
   const [query, setQuery] = useState('');
   const [selectedEvent, setSelectedEvent] = useState<PublicCampusEvent | null>(null);
 
+  useEffect(() => {
+    fetch('/api/public/events', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.events)) {
+          setEventsSource(data.events);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => setLoadingEvents(false));
+  }, []);
+
+  const orgOptions = useMemo(
+    () => Array.from(new Set(eventsSource.map((e) => e.organizationShort))).sort(),
+    [eventsSource],
+  );
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return PUBLIC_CAMPUS_EVENTS.filter((ev) => {
+    return eventsSource.filter((ev) => {
       const matchPhase = phase === 'ALL' || ev.phase === phase;
       const matchOrg = orgFilter === 'ALL' || ev.organizationShort === orgFilter;
       const matchArea = areaFilter === 'ALL' || ev.campusArea === areaFilter;
@@ -56,7 +71,7 @@ export default function PublicAgendaPage() {
         ev.venueName.toLowerCase().includes(q);
       return matchPhase && matchOrg && matchArea && matchQ;
     });
-  }, [phase, orgFilter, areaFilter, query]);
+  }, [eventsSource, phase, orgFilter, areaFilter, query]);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -78,18 +93,18 @@ export default function PublicAgendaPage() {
         <div className="flex flex-wrap gap-1">
           {(
             [
-              { key: 'ALL', label: `Semua (${PUBLIC_CAMPUS_EVENTS.length})` },
+              { key: 'ALL', label: `Semua (${eventsSource.length})` },
               {
                 key: 'ONGOING',
-                label: `Sedang Berlangsung (${PUBLIC_CAMPUS_EVENTS.filter((e) => e.phase === 'ONGOING').length})`,
+                label: `Sedang Berlangsung (${eventsSource.filter((e) => e.phase === 'ONGOING').length})`,
               },
               {
                 key: 'UPCOMING',
-                label: `Akan Datang (${PUBLIC_CAMPUS_EVENTS.filter((e) => e.phase === 'UPCOMING').length})`,
+                label: `Akan Datang (${eventsSource.filter((e) => e.phase === 'UPCOMING').length})`,
               },
               {
                 key: 'PAST',
-                label: `Sudah Terlaksana (${PUBLIC_CAMPUS_EVENTS.filter((e) => e.phase === 'PAST').length})`,
+                label: `Sudah Terlaksana (${eventsSource.filter((e) => e.phase === 'PAST').length})`,
               },
             ] as const
           ).map((item) => (
@@ -125,10 +140,11 @@ export default function PublicAgendaPage() {
             className="h-9 text-xs"
           >
             <option value="ALL">Semua ORMAWA</option>
-            <option value="HIMSI">HIMSI</option>
-            <option value="HMIF">HMIF</option>
-            <option value="BEM">BEM Fasilkom</option>
-            <option value="ROBOTIKA">UKM Robotika</option>
+            {orgOptions.map((short) => (
+              <option key={short} value={short}>
+                {short}
+              </option>
+            ))}
           </SelectField>
           <SelectField
             value={areaFilter}
@@ -144,7 +160,11 @@ export default function PublicAgendaPage() {
       </div>
 
       {/* Cards Grid */}
-      {filtered.length === 0 ? (
+      {loadingEvents ? (
+        <div className="mt-6 rounded-[12px] border border-slate-200 bg-white px-6 py-12 text-center text-sm text-slate-500">
+          Memuat jadwal agenda resmi dari database SiPENA...
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="mt-6 rounded-[12px] border border-slate-200 bg-white px-6 py-12 text-center">
           <p className="text-sm font-bold text-slate-900">Tidak ada event ditemukan</p>
           <p className="mt-1 text-xs text-slate-500">
