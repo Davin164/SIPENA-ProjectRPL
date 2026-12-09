@@ -1,4 +1,7 @@
-// Prisma ORM + Supabase Postgres configuration (ready for Phase 2 backend schema)
+// SiPENA Fasilkom Unsri — Production Prisma Schema (Supabase PostgreSQL)
+// Best practices applied: snake_case identifiers, TIMESTAMPTZ, TEXT, indexed FKs,
+// and PostgreSQL btree_gist EXCLUDE constraint on venue_slots (see supabase/setup_sipena.sql).
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -7,4 +10,359 @@ datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  ORMAWA
+  PEMBINA
+  BEM
+  DEKANAT
+}
+
+enum OrgStatus {
+  ACTIVE
+  PENDING
+  INACTIVE
+}
+
+enum CampusArea {
+  Bukit
+  Indralaya
+  Daring
+}
+
+enum EventMode {
+  OFFLINE
+  HYBRID
+  ONLINE
+}
+
+enum PublishStatus {
+  UNPUBLISHED
+  PUBLISHED
+}
+
+enum SubmissionPhase {
+  PROPOSAL
+  LPJ_SPJ
+}
+
+enum SubmissionStatus {
+  DRAFT
+  REVIEW_PEMBINA
+  REVISI_PEMBINA
+  REVIEW_BEM
+  REVISI_BEM
+  REVIEW_DEKANAT
+  REVISI_DEKANAT
+  DISETUJUI
+  PELAKSANAAN
+  MENUNGGU_VERIFIKASI_LPJ_SPJ
+  REVISI_LPJ_SPJ
+  SELESAI_ARSIP
+  DIBATALKAN
+}
+
+enum SlotBookingStatus {
+  HOLD
+  CONFIRMED
+  BLOCK
+  RELEASED
+}
+
+enum DocumentType {
+  PROPOSAL
+  LPJ
+  SPJ
+}
+
+enum ReviewStage {
+  PEMBINA
+  BEM
+  DEKANAT
+  LPJ
+}
+
+enum ReviewDecision {
+  APPROVE
+  REVISE
+}
+
+enum ReturnTarget {
+  SAME_STAGE
+  PEMBINA
+}
+
+enum SignatureStage {
+  PEMBINA
+  BEM
+  DEKANAT_PROPOSAL
+}
+
+enum NotificationKind {
+  INFO
+  ACTION
+  SUCCESS
+  WARNING
+}
+
+model AcademicPeriod {
+  id                   String            @id @default(cuid())
+  name                 String            @unique @db.Text
+  startDate            DateTime          @map("start_date") @db.Timestamptz(6)
+  endDate              DateTime          @map("end_date") @db.Timestamptz(6)
+  revisionDeadlineDays Int               @default(14) @map("revision_deadline_days")
+  lpjDeadlineDays      Int               @default(14) @map("lpj_deadline_days")
+  isActive             Boolean           @default(false) @map("is_active")
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  submissions          EventSubmission[]
+
+  @@index([isActive])
+  @@map("academic_periods")
+}
+
+model Organization {
+  id          String            @id @default(cuid())
+  name        String            @db.Text
+  shortName   String            @unique @map("short_name") @db.Text
+  email       String            @unique @db.Text
+  status      OrgStatus         @default(ACTIVE)
+  pembinaId   String?           @map("pembina_id") @db.Uuid
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  pembina     User?             @relation("OrganizationPembina", fields: [pembinaId], references: [id], onDelete: SetNull)
+  members     User[]            @relation("OrganizationMembers")
+  submissions EventSubmission[]
+
+  @@index([pembinaId])
+  @@index([status])
+  @@map("organizations")
+}
+
+model User {
+  id                   String             @id @db.Uuid
+  email                String             @unique @db.Text
+  name                 String             @db.Text
+  role                 UserRole
+  organizationId       String?            @map("organization_id")
+  positionTitle        String             @map("position_title") @db.Text
+  phone                String             @default("") @db.Text
+  signerCode           String?            @map("signer_code") @db.Text
+  qrColor              String             @default("#1E3A8A") @map("qr_color") @db.Text
+  showEmblem           Boolean            @default(true) @map("show_emblem")
+  hasSignatureSpecimen Boolean            @default(false) @map("has_signature_specimen")
+  isActive             Boolean            @default(true) @map("is_active")
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization         Organization?      @relation("OrganizationMembers", fields: [organizationId], references: [id], onDelete: SetNull)
+  advisedOrganizations Organization[]     @relation("OrganizationPembina")
+  submissions          EventSubmission[]  @relation("SubmittedBy")
+  createdSlots         VenueSlot[]        @relation("SlotCreatedBy")
+  uploadedDocuments    DocumentVersion[]
+  reviews              Review[]
+  signatures           DigitalSignature[]
+  notifications        Notification[]
+  activityLogs         ActivityLog[]
+
+  @@index([organizationId])
+  @@index([role, isActive])
+  @@map("users")
+}
+
+model Venue {
+  id          String            @id @default(cuid())
+  code        String            @unique @db.Text
+  name        String            @db.Text
+  building    String            @db.Text
+  campusArea  CampusArea        @default(Bukit) @map("campus_area")
+  capacity    Int
+  isActive    Boolean           @default(true) @map("is_active")
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  submissions EventSubmission[]
+  slots       VenueSlot[]
+
+  @@index([isActive, campusArea])
+  @@map("venues")
+}
+
+model EventSubmission {
+  id                 String             @id @default(cuid())
+  code               String             @unique @db.Text
+  title              String             @db.Text
+  description        String             @db.Text
+  category           String             @default("Kegiatan") @db.Text
+  eventMode          EventMode          @default(OFFLINE) @map("event_mode")
+  onlineLink         String?            @map("online_link") @db.Text
+  targetParticipants Int                @map("target_participants")
+  organizationId     String             @map("organization_id")
+  submittedById      String             @map("submitted_by_id") @db.Uuid
+  periodId           String             @map("period_id")
+  venueId            String?            @map("venue_id")
+  startAt            DateTime           @map("start_at") @db.Timestamptz(6)
+  endAt              DateTime           @map("end_at") @db.Timestamptz(6)
+  rundown            Json               @default("[]")
+  posterUrl          String?            @map("poster_url") @db.Text
+  publishStatus      PublishStatus      @default(UNPUBLISHED) @map("publish_status")
+  publishedAt        DateTime?          @map("published_at") @db.Timestamptz(6)
+  status             SubmissionStatus   @default(REVIEW_PEMBINA)
+  phase              SubmissionPhase    @default(PROPOSAL)
+  approvalCycle      Int                @default(1) @map("approval_cycle")
+  versionCount       Int                @default(1) @map("version_count")
+  revisionDeadlineAt DateTime?          @map("revision_deadline_at") @db.Timestamptz(6)
+  lpjDeadlineAt      DateTime?          @map("lpj_deadline_at") @db.Timestamptz(6)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization       Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  submittedBy        User               @relation("SubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict)
+  period             AcademicPeriod     @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  venue              Venue?             @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  slot               VenueSlot?
+  documents          DocumentVersion[]
+  reviews            Review[]
+  signatures         DigitalSignature[]
+
+  @@index([organizationId])
+  @@index([submittedById])
+  @@index([periodId])
+  @@index([venueId])
+  @@index([status, updatedAt])
+  @@index([publishStatus, startAt])
+  @@map("event_submissions")
+}
+
+model VenueSlot {
+  id           String            @id @default(cuid())
+  venueId      String            @map("venue_id")
+  submissionId String?           @unique @map("submission_id")
+  slotType     SlotBookingStatus @default(HOLD) @map("slot_type")
+  startAt      DateTime          @map("start_at") @db.Timestamptz(6)
+  endAt        DateTime          @map("end_at") @db.Timestamptz(6)
+  title        String            @db.Text
+  reason       String?           @db.Text
+  isActive     Boolean           @default(true) @map("is_active")
+  createdById  String            @map("created_by_id") @db.Uuid
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  venue        Venue             @relation(fields: [venueId], references: [id], onDelete: Restrict)
+  submission   EventSubmission?  @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  createdBy    User              @relation("SlotCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([venueId, startAt, endAt])
+  @@index([createdById])
+  @@index([isActive, slotType])
+  @@map("venue_slots")
+}
+
+model DocumentVersion {
+  id            String          @id @default(cuid())
+  submissionId  String          @map("submission_id")
+  type          DocumentType
+  version       Int             @default(1)
+  fileName      String          @map("file_name") @db.Text
+  storagePath   String?         @map("storage_path") @db.Text
+  fileSizeBytes Int             @default(0) @map("file_size_bytes")
+  sha256        String          @db.Text
+  isSigned      Boolean         @default(false) @map("is_signed")
+  signedStage   String?         @map("signed_stage") @db.Text
+  notes         String?         @db.Text
+  uploadedById  String          @map("uploaded_by_id") @db.Uuid
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  submission    EventSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  uploadedBy    User            @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([submissionId, type, version])
+  @@index([uploadedById])
+  @@map("document_versions")
+}
+
+model Review {
+  id            String          @id @default(cuid())
+  submissionId  String          @map("submission_id")
+  reviewerId    String          @map("reviewer_id") @db.Uuid
+  stage         ReviewStage
+  decision      ReviewDecision
+  returnTo      ReturnTarget?   @map("return_to")
+  notes         String?         @db.Text
+  approvalCycle Int             @default(1) @map("approval_cycle")
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  submission    EventSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  reviewer      User            @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([submissionId, createdAt])
+  @@index([reviewerId])
+  @@map("reviews")
+}
+
+model DigitalSignature {
+  id              String          @id @default(uuid()) @db.Uuid
+  submissionId    String          @map("submission_id")
+  signerId        String          @map("signer_id") @db.Uuid
+  stage           SignatureStage
+  signerName      String          @map("signer_name") @db.Text
+  signerTitle     String          @map("signer_title") @db.Text
+  signerCode      String?         @map("signer_code") @db.Text
+  documentVersion Int             @default(1) @map("document_version")
+  sha256          String          @db.Text
+  qrColor         String          @default("#1E3A8A") @map("qr_color") @db.Text
+  showEmblem      Boolean         @default(true) @map("show_emblem")
+  signedAt        DateTime        @default(now()) @map("signed_at") @db.Timestamptz(6)
+  submission      EventSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  signer          User            @relation(fields: [signerId], references: [id], onDelete: Restrict)
+
+  @@index([submissionId, signedAt])
+  @@index([signerId])
+  @@map("digital_signatures")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String           @map("user_id") @db.Uuid
+  title     String           @db.Text
+  message   String           @db.Text
+  href      String           @db.Text
+  kind      NotificationKind @default(INFO)
+  isRead    Boolean          @default(false) @map("is_read")
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  actorId     String?  @map("actor_id") @db.Uuid
+  actorName   String   @map("actor_name") @db.Text
+  actorRole   UserRole @map("actor_role")
+  action      String   @db.Text
+  entity      String   @db.Text
+  entityCode  String   @map("entity_code") @db.Text
+  description String   @db.Text
+  ipAddress   String?  @map("ip_address") @db.Text
+  sha256      String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  actor       User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([createdAt])
+  @@index([entityCode])
+  @@map("activity_logs")
+}
+
+model SystemSetting {
+  id                   String   @id @default("default")
+  universityName       String   @default("Universitas Sriwijaya") @map("university_name") @db.Text
+  facultyName          String   @default("Fakultas Ilmu Komputer") @map("faculty_name") @db.Text
+  verifyBaseUrl        String   @default("https://sipena-project-rpl.vercel.app/verify") @map("verify_base_url") @db.Text
+  revisionDeadlineDays Int      @default(14) @map("revision_deadline_days")
+  lpjDeadlineDays      Int      @default(14) @map("lpj_deadline_days")
+  maxPdfSizeMb         Int      @default(10) @map("max_pdf_size_mb")
+  autoReleaseHold      Boolean  @default(true) @map("auto_release_hold")
+  emailNotifications   Boolean  @default(true) @map("email_notifications")
+  publicAgendaEnabled  Boolean  @default(true) @map("public_agenda_enabled")
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("system_settings")
 }
