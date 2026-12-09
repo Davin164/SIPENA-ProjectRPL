@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
+  AlertTriangle,
   ArrowLeft,
   Building2,
   CalendarDays,
@@ -12,15 +13,17 @@ import {
   FolderUp,
   Globe,
   History,
+  Loader2,
   QrCode,
   RotateCcw,
+  Send,
   ShieldCheck,
   Users,
   XCircle,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { useRolePreview } from '@/components/providers/role-preview-provider';
+import { useAuth } from '@/components/providers/auth-provider';
 import { ConfirmDialog } from '@/components/shared/dialogs';
 import { HashText } from '@/components/shared/hash-text';
 import { PdfPreviewPane } from '@/components/shared/pdf-preview-pane';
@@ -31,22 +34,114 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { SAMPLE_SUBMISSIONS } from '@/lib/sample-data';
+import type { SubmissionItem } from '@/types/sipena';
 
 export default function SubmissionDetailPage() {
   const params = useParams<{ id: string }>();
-  const { backendConfigured, isAuthenticated } = useRolePreview();
-  const submission =
-    SAMPLE_SUBMISSIONS.find((s) => s.id === params.id) ?? SAMPLE_SUBMISSIONS[0]!;
-
+  const { role } = useAuth();
+  const [submission, setSubmission] = useState<SubmissionItem | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFoundError, setNotFoundError] = useState<string | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [submittingDraft, setSubmittingDraft] = useState(false);
+
+  const loadSubmission = useCallback(async () => {
+    if (!params.id) return;
+    try {
+      const res = await fetch(`/api/submissions/${encodeURIComponent(params.id)}`, {
+        cache: 'no-store',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.submission) {
+        setNotFoundError(data.error ?? 'Pengajuan tidak ditemukan atau Anda tidak memiliki akses.');
+        setSubmission(null);
+        return;
+      }
+      setSubmission(data.submission);
+      setNotFoundError(null);
+    } catch {
+      setNotFoundError('Gagal terhubung ke server');
+    } finally {
+      setLoading(false);
+    }
+  }, [params.id]);
+
+  useEffect(() => {
+    void loadSubmission();
+  }, [loadSubmission]);
+
+  const handleDownloadDocument = async (docId: string, fallbackName: string) => {
+    try {
+      const res = await fetch(`/api/documents/${encodeURIComponent(docId)}/download`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) {
+        toast.error(data.error ?? `Berkas ${fallbackName} belum tersedia di penyimpanan cloud`);
+        return;
+      }
+      window.open(data.url, '_blank', 'noopener,noreferrer');
+    } catch {
+      toast.error('Gagal mengunduh berkas dokumen');
+    }
+  };
+
+  const handleSubmitDraft = async () => {
+    if (!submission) return;
+    setSubmittingDraft(true);
+    try {
+      const res = await fetch(`/api/submissions/${encodeURIComponent(submission.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'SUBMIT_DRAFT' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error ?? 'Gagal mengirim draft pengajuan');
+        return;
+      }
+      setSubmission(data.submission);
+      toast.success('Draft berhasil diajukan ke Dosen Pembina & slot gedung dikunci (HOLD)');
+    } catch {
+      toast.error('Gagal terhubung ke server');
+    } finally {
+      setSubmittingDraft(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20 text-slate-500">
+        <Loader2 className="mr-2 h-6 w-6 animate-spin text-[#1E3A8A]" />
+        <span className="text-sm font-medium">Memuat detail pengajuan...</span>
+      </div>
+    );
+  }
+
+  if (!submission) {
+    return (
+      <Card className="mx-auto max-w-lg border-red-200 bg-red-50/40 text-center">
+        <CardContent className="p-8">
+          <AlertTriangle className="mx-auto h-10 w-10 text-red-600" />
+          <h1 className="mt-3 text-lg font-extrabold text-red-900">Pengajuan Tidak Tersedia</h1>
+          <p className="mt-1 text-sm text-red-700">{notFoundError}</p>
+          <Button variant="outline" className="mt-5" asChild>
+            <Link href={role === 'DEKANAT' ? '/dekanat/pengajuan' : '/pengajuan'}>
+              <ArrowLeft className="h-4 w-4" />
+              Kembali ke Daftar
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
   const lastSignature = submission.signatures[submission.signatures.length - 1];
+  const backHref = role === 'DEKANAT' ? '/dekanat/pengajuan' : '/pengajuan';
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button variant="ghost" size="sm" asChild>
-          <Link href="/pengajuan">
+          <Link href={backHref}>
             <ArrowLeft className="h-4 w-4" />
             Kembali ke Daftar Pengajuan
           </Link>
@@ -61,7 +156,22 @@ export default function SubmissionDetailPage() {
               </Link>
             </Button>
           )}
-          {submission.status.startsWith('REVISI_') && (
+          {role === 'ORMAWA' && submission.status === 'DRAFT' && (
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={submittingDraft}
+              onClick={() => void handleSubmitDraft()}
+            >
+              {submittingDraft ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+              Kirim ke Pembina &amp; Kunci Slot
+            </Button>
+          )}
+          {role === 'ORMAWA' && submission.status.startsWith('REVISI_') && (
             <Button variant="accent" size="sm" asChild>
               <Link href={`/pengajuan/${submission.id}/edit`}>
                 <RotateCcw className="h-4 w-4" />
@@ -69,20 +179,23 @@ export default function SubmissionDetailPage() {
               </Link>
             </Button>
           )}
-          {['DISETUJUI', 'PELAKSANAAN', 'REVISI_LPJ_SPJ'].includes(submission.status) && (
-            <Button variant="primary" size="sm" asChild>
-              <Link href={`/pengajuan/${submission.id}/lpj`}>
-                <FolderUp className="h-4 w-4" />
-                Unggah LPJ / SPJ
-              </Link>
-            </Button>
-          )}
-          {submission.status !== 'DIBATALKAN' && submission.status !== 'SELESAI_ARSIP' && (
-            <Button variant="danger-outline" size="sm" onClick={() => setCancelOpen(true)}>
-              <XCircle className="h-4 w-4" />
-              Batalkan
-            </Button>
-          )}
+          {role === 'ORMAWA' &&
+            ['DISETUJUI', 'PELAKSANAAN', 'REVISI_LPJ_SPJ'].includes(submission.status) && (
+              <Button variant="primary" size="sm" asChild>
+                <Link href={`/pengajuan/${submission.id}/lpj`}>
+                  <FolderUp className="h-4 w-4" />
+                  Unggah LPJ / SPJ
+                </Link>
+              </Button>
+            )}
+          {(role === 'ORMAWA' || role === 'DEKANAT') &&
+            submission.status !== 'DIBATALKAN' &&
+            submission.status !== 'SELESAI_ARSIP' && (
+              <Button variant="danger-outline" size="sm" onClick={() => setCancelOpen(true)}>
+                <XCircle className="h-4 w-4" />
+                Batalkan
+              </Button>
+            )}
         </div>
       </div>
 
@@ -121,7 +234,6 @@ export default function SubmissionDetailPage() {
             </div>
           </div>
 
-          {/* 7-Step Progress Stepper */}
           <div className="mt-6 rounded-[12px] border border-slate-200/80 bg-slate-50/70 p-4">
             <p className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">
               Progres Alur Pemberkasan (7 Tahap)
@@ -131,15 +243,14 @@ export default function SubmissionDetailPage() {
         </CardContent>
       </Card>
 
-      {/* Active Revision Card if applicable */}
-      {submission.latestRevisionNote && (
+      {submission.latestRevisionNote && submission.status.startsWith('REVISI_') && (
         <div className="flex flex-col justify-between gap-4 rounded-[12px] border border-amber-300 bg-amber-50 p-5 sm:flex-row sm:items-center">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-extrabold text-amber-950">
                 Catatan Revisi dari {submission.latestRevisionNote.stage}
               </span>
-              {submission.revisionDeadlineDays && (
+              {submission.revisionDeadlineDays !== undefined && (
                 <Badge variant="warning">Sisa {submission.revisionDeadlineDays} hari</Badge>
               )}
             </div>
@@ -150,9 +261,11 @@ export default function SubmissionDetailPage() {
               &ldquo;{submission.latestRevisionNote.note}&rdquo;
             </p>
           </div>
-          <Button variant="accent" className="shrink-0" asChild>
-            <Link href={`/pengajuan/${submission.id}/edit`}>Perbaiki Sekarang →</Link>
-          </Button>
+          {role === 'ORMAWA' && (
+            <Button variant="accent" className="shrink-0" asChild>
+              <Link href={`/pengajuan/${submission.id}/edit`}>Perbaiki Sekarang →</Link>
+            </Button>
+          )}
         </div>
       )}
 
@@ -169,7 +282,6 @@ export default function SubmissionDetailPage() {
           </TabsTrigger>
         </TabsList>
 
-        {/* Tab 1: Ringkasan */}
         <TabsContent value="ringkasan">
           <div className="grid gap-6 lg:grid-cols-12">
             <Card className="lg:col-span-7">
@@ -234,9 +346,14 @@ export default function SubmissionDetailPage() {
                   {submission.onlineLink && (
                     <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                       <span className="text-slate-500">Tautan Daring</span>
-                      <span className="truncate font-mono text-[#1E3A8A]">
+                      <a
+                        href={submission.onlineLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="truncate font-mono text-[#1E3A8A] hover:underline"
+                      >
                         {submission.onlineLink}
-                      </span>
+                      </a>
                     </div>
                   )}
                   {submission.lpjDeadlineLabel && (
@@ -279,7 +396,6 @@ export default function SubmissionDetailPage() {
           </div>
         </TabsContent>
 
-        {/* Tab 2: Jadwal & Gedung */}
         <TabsContent value="jadwal">
           <Card>
             <CardHeader>
@@ -312,7 +428,7 @@ export default function SubmissionDetailPage() {
                 <Clock className="h-5 w-5 text-[#1E3A8A]" />
                 <p className="mt-2 text-xs text-slate-500">Status Penguncian</p>
                 <div className="mt-1.5">
-                  <SlotStatusBadge status={submission.slotStatus ?? 'HOLD'} />
+                  <SlotStatusBadge status={submission.slotStatus ?? 'RELEASED'} />
                 </div>
                 <Link
                   href="/kalender"
@@ -325,14 +441,13 @@ export default function SubmissionDetailPage() {
           </Card>
         </TabsContent>
 
-        {/* Tab 3: Dokumen Berversi */}
         <TabsContent value="dokumen">
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="space-y-3 lg:col-span-5">
               {submission.documents.length === 0 ? (
                 <Card>
                   <CardContent className="p-6 text-center text-sm text-slate-500">
-                    Belum ada berkas PDF yang diunggah pada draft ini.
+                    Belum ada berkas PDF yang diunggah pada pengajuan ini.
                   </CardContent>
                 </Card>
               ) : (
@@ -363,7 +478,8 @@ export default function SubmissionDetailPage() {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8 shrink-0"
-                          onClick={() => toast.info(`Mengunduh ${doc.fileName}...`)}
+                          title="Unduh berkas PDF"
+                          onClick={() => void handleDownloadDocument(doc.id, doc.fileName)}
                         >
                           <Download className="h-4 w-4" />
                         </Button>
@@ -398,7 +514,6 @@ export default function SubmissionDetailPage() {
           </div>
         </TabsContent>
 
-        {/* Tab 4: Timeline & TTD */}
         <TabsContent value="timeline">
           <div className="grid gap-6 lg:grid-cols-12">
             <Card className="lg:col-span-7">
@@ -480,18 +595,17 @@ export default function SubmissionDetailPage() {
         confirmLabel="Ya, Batalkan & Lepas Slot"
         variant="danger"
         onConfirm={async () => {
-          if (backendConfigured && isAuthenticated) {
-            const res = await fetch(`/api/submissions/${params.id}`, {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'CANCEL' }),
-            });
-            if (!res.ok) {
-              const data = await res.json();
-              toast.error(data.error ?? 'Gagal membatalkan pengajuan');
-              return;
-            }
+          const res = await fetch(`/api/submissions/${encodeURIComponent(submission.id)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'CANCEL' }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            toast.error(data.error ?? 'Gagal membatalkan pengajuan');
+            return;
           }
+          setSubmission(data.submission);
           toast.success('Pengajuan berhasil dibatalkan & slot gedung dilepas');
         }}
       />

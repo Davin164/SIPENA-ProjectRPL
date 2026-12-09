@@ -1,10 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { Ban, Building2, CalendarDays, Clock, FilePlus2, Loader2, Lock } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import {
+  Ban,
+  Building2,
+  CalendarDays,
+  Clock,
+  FilePlus2,
+  Loader2,
+  Lock,
+  Unlock,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { useRolePreview } from '@/components/providers/role-preview-provider';
+import { useAuth } from '@/components/providers/auth-provider';
 import { PageHeader } from '@/components/shared/page-header';
 import { SlotStatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
@@ -21,112 +30,137 @@ import {
 import { Input, Label, SelectField, Textarea } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { VenueSlotPicker, type SelectedSlotValue } from '@/features/schedule/venue-slot-picker';
-import {
-  SAMPLE_VENUES,
-  SAMPLE_VENUE_SLOTS,
-  type SampleVenue,
-  type SampleVenueSlot,
-} from '@/lib/sample-data';
 import { SYSTEM_MESSAGES } from '@/lib/status';
 import { cn } from '@/lib/utils';
+import type { VenueItem, VenueSlotItem } from '@/types/sipena';
 
 const DAYS_OF_WEEK = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
-const DEC_2026_CELLS: Array<{ day: number | null; dateStr?: string }> = [
-  { day: null },
-  ...Array.from({ length: 31 }, (_, i) => ({
-    day: i + 1,
-    dateStr: `2026-12-${String(i + 1).padStart(2, '0')}`,
-  })),
-  { day: null },
-  { day: null },
-  { day: null },
-];
+function buildMonthCells(year: number, monthIndex: number) {
+  const firstDay = new Date(year, monthIndex, 1).getDay(); // 0=Sun..6=Sat
+  const leadingEmpty = firstDay === 0 ? 6 : firstDay - 1; // Mon-first
+  const totalDays = new Date(year, monthIndex + 1, 0).getDate();
+  const cells: Array<{ day: number | null; dateStr?: string }> = [];
+  for (let i = 0; i < leadingEmpty; i++) cells.push({ day: null });
+  for (let d = 1; d <= totalDays; d++) {
+    cells.push({
+      day: d,
+      dateStr: `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+    });
+  }
+  while (cells.length % 7 !== 0) cells.push({ day: null });
+  return cells;
+}
 
 export default function CalendarPage() {
-  const { role, backendConfigured, isAuthenticated } = useRolePreview();
+  const { role } = useAuth();
   const [venueFilter, setVenueFilter] = useState('ALL');
-  const [venues, setVenues] = useState<SampleVenue[]>(SAMPLE_VENUES);
-  const [slots, setSlots] = useState<SampleVenueSlot[]>(SAMPLE_VENUE_SLOTS);
+  const [venues, setVenues] = useState<VenueItem[]>([]);
+  const [slots, setSlots] = useState<VenueSlotItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [monthCursor, setMonthCursor] = useState({ year: 2026, month: 11 }); // Dec 2026
   const [selectedDay, setSelectedDay] = useState<string>('2026-12-18');
   const [blockOpen, setBlockOpen] = useState(false);
   const [savingBlock, setSavingBlock] = useState(false);
 
-  // Dekanat block form state
-  const [blockVenueId, setBlockVenueId] = useState(SAMPLE_VENUES[0]!.id);
+  const [blockVenueId, setBlockVenueId] = useState('');
   const [blockDate, setBlockDate] = useState('2026-12-22');
   const [blockStart, setBlockStart] = useState('08');
   const [blockEnd, setBlockEnd] = useState('16');
-  const [blockReason, setBlockReason] = useState('Rapat Senat & Pemeliharaan Sistem Audio Gedung');
+  const [blockReason, setBlockReason] = useState('');
 
   const [pickerVal, setPickerVal] = useState<SelectedSlotValue>({
     date: '2026-12-18',
-    venueId: SAMPLE_VENUES[2]!.id,
-    venueName: SAMPLE_VENUES[2]!.name,
+    venueId: '',
+    venueName: '',
     startHour: 14,
     endHour: 16,
   });
 
+  const loadCalendar = useCallback(async () => {
+    try {
+      const res = await fetch('/api/calendar', { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return;
+      if (Array.isArray(data.venues) && data.venues.length > 0) {
+        setVenues(data.venues);
+        setBlockVenueId((prev) => prev || data.venues[0].id);
+        setPickerVal((prev) =>
+          prev.venueId
+            ? prev
+            : { ...prev, venueId: data.venues[0].id, venueName: data.venues[0].name },
+        );
+      }
+      if (Array.isArray(data.slots)) {
+        setSlots(
+          data.slots.map(
+            (s: {
+              id: string;
+              venueId: string;
+              venueName: string;
+              startAt: string;
+              endAt: string;
+              slotType: 'HOLD' | 'CONFIRMED' | 'BLOCK' | 'RELEASED';
+              title: string;
+              reason?: string | null;
+              organizationShort: string;
+              submissionId: string | null;
+            }) => {
+              const start = new Date(s.startAt);
+              const end = new Date(s.endAt);
+              const date = start.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+              const startHour = Number(
+                start.toLocaleTimeString('en-GB', {
+                  hour: '2-digit',
+                  hour12: false,
+                  timeZone: 'Asia/Jakarta',
+                }),
+              );
+              const endHour = Number(
+                end.toLocaleTimeString('en-GB', {
+                  hour: '2-digit',
+                  hour12: false,
+                  timeZone: 'Asia/Jakarta',
+                }),
+              );
+              return {
+                id: s.id,
+                venueId: s.venueId,
+                venueName: s.venueName,
+                date,
+                startHour,
+                endHour,
+                timeLabel: `${String(startHour).padStart(2, '0')}.00 – ${String(endHour).padStart(2, '0')}.00 WIB`,
+                status: s.slotType,
+                title: s.title,
+                reason: s.reason,
+                organizationShort: s.organizationShort,
+                submissionId: s.submissionId ?? undefined,
+              };
+            },
+          ),
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    if (!backendConfigured || !isAuthenticated) return;
-    fetch('/api/calendar')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.venues?.length) {
-          setVenues(data.venues);
-          setBlockVenueId(data.venues[0].id);
-        }
-        if (Array.isArray(data?.slots)) {
-          setSlots(
-            data.slots.map(
-              (s: {
-                id: string;
-                venueId: string;
-                venueName: string;
-                startAt: string;
-                endAt: string;
-                slotType: 'HOLD' | 'CONFIRMED' | 'BLOCK' | 'RELEASED';
-                title: string;
-                organizationShort: string;
-                submissionId: string | null;
-              }) => {
-                const start = new Date(s.startAt);
-                const end = new Date(s.endAt);
-                const date = start.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
-                const startHour = Number(
-                  start.toLocaleTimeString('en-GB', {
-                    hour: '2-digit',
-                    hour12: false,
-                    timeZone: 'Asia/Jakarta',
-                  }),
-                );
-                const endHour = Number(
-                  end.toLocaleTimeString('en-GB', {
-                    hour: '2-digit',
-                    hour12: false,
-                    timeZone: 'Asia/Jakarta',
-                  }),
-                );
-                return {
-                  id: s.id,
-                  venueId: s.venueId,
-                  venueName: s.venueName,
-                  date,
-                  startHour,
-                  endHour,
-                  timeLabel: `${String(startHour).padStart(2, '0')}.00 – ${String(endHour).padStart(2, '0')}.00 WIB`,
-                  status: s.slotType,
-                  title: s.title,
-                  organizationShort: s.organizationShort,
-                  submissionId: s.submissionId ?? undefined,
-                };
-              },
-            ),
-          );
-        }
-      })
-      .catch(() => undefined);
-  }, [backendConfigured, isAuthenticated]);
+    void loadCalendar();
+  }, [loadCalendar]);
+
+  const monthCells = useMemo(
+    () => buildMonthCells(monthCursor.year, monthCursor.month),
+    [monthCursor],
+  );
+  const monthLabel = useMemo(
+    () =>
+      new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(
+        new Date(monthCursor.year, monthCursor.month, 1),
+      ),
+    [monthCursor],
+  );
 
   const filteredSlots = useMemo(
     () => slots.filter((s) => venueFilter === 'ALL' || s.venueId === venueFilter),
@@ -143,7 +177,6 @@ export default function CalendarPage() {
     const startH = Number(blockStart);
     const endH = Number(blockEnd);
 
-    // Fixes QA BUG-05: strictly validate endTime > startTime & non-empty reason
     if (endH <= startH) {
       toast.error('Jam selesai harus lebih besar dari jam mulai');
       return;
@@ -152,65 +185,58 @@ export default function CalendarPage() {
       toast.error('Alasan blokir Dekanat wajib diisi');
       return;
     }
-
-    const overlap = slots.find(
-      (s) =>
-        s.venueId === blockVenueId &&
-        s.date === blockDate &&
-        startH < s.endHour &&
-        endH > s.startHour,
-    );
-    if (overlap) {
-      toast.error(`${SYSTEM_MESSAGES.SCHEDULE_CONFLICT} (${overlap.title})`);
+    const venue = venues.find((v) => v.id === blockVenueId);
+    if (!venue) {
+      toast.error('Pilih gedung terlebih dahulu');
       return;
     }
 
-    const venue = venues.find((v) => v.id === blockVenueId) ?? venues[0]!;
-
-    if (backendConfigured && isAuthenticated) {
-      setSavingBlock(true);
-      try {
-        const res = await fetch('/api/calendar', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            venueId: venue.id,
-            date: blockDate,
-            startTime: `${blockStart}:00`,
-            endTime: `${blockEnd}:00`,
-            title: `Blokir Dekanat: ${blockReason.trim()}`,
-            reason: blockReason.trim(),
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          toast.error(data.error ?? 'Gagal menyimpan blokir gedung');
-          return;
-        }
-      } catch {
-        toast.error('Gagal terhubung ke server');
+    setSavingBlock(true);
+    try {
+      const res = await fetch('/api/calendar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          venueId: venue.id,
+          date: blockDate,
+          startTime: `${blockStart}:00`,
+          endTime: `${blockEnd}:00`,
+          title: `Blokir Dekanat: ${blockReason.trim()}`,
+          reason: blockReason.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error ?? SYSTEM_MESSAGES.SCHEDULE_CONFLICT);
         return;
-      } finally {
-        setSavingBlock(false);
       }
+      await loadCalendar();
+      setSelectedDay(blockDate);
+      setBlockReason('');
+      setBlockOpen(false);
+      toast.success(`Gedung ${venue.name} berhasil diblokir pada ${blockDate}`);
+    } catch {
+      toast.error('Gagal terhubung ke server');
+    } finally {
+      setSavingBlock(false);
     }
+  };
 
-    const newSlot: SampleVenueSlot = {
-      id: `block-${Date.now()}`,
-      venueId: venue.id,
-      venueName: venue.name,
-      date: blockDate,
-      startHour: startH,
-      endHour: endH,
-      timeLabel: `${blockStart}.00 – ${blockEnd}.00 WIB`,
-      status: 'BLOCK',
-      title: `Blokir Dekanat: ${blockReason.trim()}`,
-      organizationShort: 'DEKANAT',
-    };
-    setSlots((prev) => [...prev, newSlot]);
-    setSelectedDay(blockDate);
-    setBlockOpen(false);
-    toast.success(`Gedung ${venue.name} berhasil diblokir pada ${blockDate}`);
+  const handleUnblockSlot = async (slotId: string) => {
+    try {
+      const res = await fetch(`/api/calendar?id=${encodeURIComponent(slotId)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error ?? 'Gagal membuka blokir gedung');
+        return;
+      }
+      setSlots((prev) => prev.filter((s) => s.id !== slotId));
+      toast.success('Blokir gedung berhasil dibuka kembali');
+    } catch {
+      toast.error('Gagal terhubung ke server');
+    }
   };
 
   return (
@@ -238,7 +264,6 @@ export default function CalendarPage() {
         }
       />
 
-      {/* Legend + Venue Filter */}
       <Card>
         <CardContent className="flex flex-col justify-between gap-3 p-4 md:flex-row md:items-center">
           <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600">
@@ -269,161 +294,204 @@ export default function CalendarPage() {
         </CardContent>
       </Card>
 
-      <Tabs defaultValue="bulan">
-        <TabsList>
-          <TabsTrigger value="bulan">Tampilan Bulan (Desember 2026)</TabsTrigger>
-          <TabsTrigger value="grid">Tampilan Matrix Jam Anti-Bentrok</TabsTrigger>
-        </TabsList>
+      {loading ? (
+        <div className="flex items-center justify-center py-14 text-slate-500">
+          <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#1E3A8A]" />
+          <span className="text-sm font-medium">Memuat jadwal gedung...</span>
+        </div>
+      ) : (
+        <Tabs defaultValue="bulan">
+          <TabsList>
+            <TabsTrigger value="bulan">Tampilan Bulan ({monthLabel})</TabsTrigger>
+            <TabsTrigger value="grid">Tampilan Matrix Jam Anti-Bentrok</TabsTrigger>
+          </TabsList>
 
-        {/* Month View */}
-        <TabsContent value="bulan">
-          <div className="grid gap-6 lg:grid-cols-12">
-            <Card className="lg:col-span-8">
-              <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-slate-100 pb-4">
-                <CardTitle className="flex items-center gap-2">
-                  <CalendarDays className="h-5 w-5 text-[#1E3A8A]" />
-                  Desember 2026
-                </CardTitle>
-                <Button variant="outline" size="sm" onClick={() => setSelectedDay('2026-12-18')}>
-                  Fokus 18 Des
-                </Button>
-              </CardHeader>
-              <CardContent className="p-4">
-                <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-slate-400">
-                  {DAYS_OF_WEEK.map((d) => (
-                    <div key={d} className="py-1.5">
-                      {d}
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-1 grid grid-cols-7 gap-1.5">
-                  {DEC_2026_CELLS.map((cell, idx) => {
-                    if (!cell.day || !cell.dateStr) {
-                      return <div key={idx} className="min-h-[76px] rounded-lg bg-slate-50/50" />;
-                    }
-                    const daySlots = filteredSlots.filter((s) => s.date === cell.dateStr);
-                    const isSelected = selectedDay === cell.dateStr;
+          <TabsContent value="bulan">
+            <div className="grid gap-6 lg:grid-cols-12">
+              <Card className="lg:col-span-8">
+                <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-slate-100 pb-4">
+                  <CardTitle className="flex items-center gap-2 capitalize">
+                    <CalendarDays className="h-5 w-5 text-[#1E3A8A]" />
+                    {monthLabel}
+                  </CardTitle>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        setMonthCursor((prev) =>
+                          prev.month === 0
+                            ? { year: prev.year - 1, month: 11 }
+                            : { year: prev.year, month: prev.month - 1 },
+                        )
+                      }
+                    >
+                      ←
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        setMonthCursor((prev) =>
+                          prev.month === 11
+                            ? { year: prev.year + 1, month: 0 }
+                            : { year: prev.year, month: prev.month + 1 },
+                        )
+                      }
+                    >
+                      →
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-4">
+                  <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-slate-400">
+                    {DAYS_OF_WEEK.map((d) => (
+                      <div key={d} className="py-1.5">
+                        {d}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-1 grid grid-cols-7 gap-1.5">
+                    {monthCells.map((cell, idx) => {
+                      if (!cell.day || !cell.dateStr) {
+                        return <div key={idx} className="min-h-[76px] rounded-lg bg-slate-50/50" />;
+                      }
+                      const daySlots = filteredSlots.filter((s) => s.date === cell.dateStr);
+                      const isSelected = selectedDay === cell.dateStr;
 
-                    return (
-                      <button
-                        key={cell.dateStr}
-                        type="button"
-                        onClick={() => setSelectedDay(cell.dateStr!)}
-                        className={cn(
-                          'flex min-h-[76px] flex-col items-start rounded-[10px] border p-1.5 text-left transition-all',
-                          isSelected
-                            ? 'border-[#1E3A8A] bg-blue-50/70 ring-2 ring-[#1E3A8A]/15'
-                            : 'border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50',
-                        )}
-                      >
-                        <span
+                      return (
+                        <button
+                          key={cell.dateStr}
+                          type="button"
+                          onClick={() => setSelectedDay(cell.dateStr!)}
                           className={cn(
-                            'text-xs font-bold',
-                            isSelected ? 'text-[#1E3A8A]' : 'text-slate-700',
+                            'flex min-h-[76px] flex-col items-start rounded-[10px] border p-1.5 text-left transition-all',
+                            isSelected
+                              ? 'border-[#1E3A8A] bg-blue-50/70 ring-2 ring-[#1E3A8A]/15'
+                              : 'border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50',
                           )}
                         >
-                          {cell.day}
-                        </span>
-                        <div className="mt-1 flex w-full flex-col gap-0.5">
-                          {daySlots.slice(0, 2).map((slot) => (
-                            <span
-                              key={slot.id}
-                              className={cn(
-                                'truncate rounded px-1 py-0.5 text-[10px] font-bold',
-                                slot.status === 'CONFIRMED' && 'bg-emerald-100 text-emerald-800',
-                                slot.status === 'HOLD' && 'bg-amber-100 text-amber-900',
-                                slot.status === 'BLOCK' && 'bg-slate-200 text-slate-800',
-                              )}
+                          <span
+                            className={cn(
+                              'text-xs font-bold',
+                              isSelected ? 'text-[#1E3A8A]' : 'text-slate-700',
+                            )}
+                          >
+                            {cell.day}
+                          </span>
+                          <div className="mt-1 flex w-full flex-col gap-0.5">
+                            {daySlots.slice(0, 2).map((slot) => (
+                              <span
+                                key={slot.id}
+                                className={cn(
+                                  'truncate rounded px-1 py-0.5 text-[10px] font-bold',
+                                  slot.status === 'CONFIRMED' && 'bg-emerald-100 text-emerald-800',
+                                  slot.status === 'HOLD' && 'bg-amber-100 text-amber-900',
+                                  slot.status === 'BLOCK' && 'bg-slate-200 text-slate-800',
+                                )}
+                              >
+                                {slot.organizationShort}
+                              </span>
+                            ))}
+                            {daySlots.length > 2 && (
+                              <span className="text-[10px] font-semibold text-[#1E3A8A]">
+                                +{daySlots.length - 2} lagi
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="lg:col-span-4">
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-base">Jadwal Tanggal {selectedDay}</CardTitle>
+                    <Badge variant="primary">{selectedDaySlots.length} Slot</Badge>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {selectedDaySlots.length === 0 ? (
+                    <div className="rounded-[10px] border border-dashed border-emerald-300 bg-emerald-50/40 p-6 text-center text-xs text-emerald-800">
+                      <p className="font-bold">Seluruh gedung tersedia!</p>
+                      <p className="mt-1 text-emerald-700">
+                        Belum ada penguncian jadwal pada tanggal {selectedDay}.
+                      </p>
+                    </div>
+                  ) : (
+                    selectedDaySlots.map((slot) => (
+                      <div
+                        key={slot.id}
+                        className="rounded-[10px] border border-slate-200 bg-slate-50/60 p-3.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <Badge variant="outline">{slot.organizationShort}</Badge>
+                          <SlotStatusBadge status={slot.status} />
+                        </div>
+                        <p className="mt-2 font-bold text-slate-900">{slot.title}</p>
+                        <div className="mt-2 space-y-1 text-slate-600">
+                          <p className="flex items-center gap-1.5">
+                            <Building2 className="h-3.5 w-3.5 text-[#1E3A8A]" />
+                            {slot.venueName}
+                          </p>
+                          <p className="flex items-center gap-1.5">
+                            <Clock className="h-3.5 w-3.5 text-[#1E3A8A]" />
+                            {slot.timeLabel}
+                          </p>
+                        </div>
+                        <div className="mt-2.5 flex items-center justify-between gap-2">
+                          {slot.submissionId ? (
+                            <Link
+                              href={
+                                role === 'ORMAWA'
+                                  ? `/pengajuan/${slot.submissionId}`
+                                  : `/telaah/${slot.submissionId}`
+                              }
+                              className="inline-block font-bold text-[#1E3A8A] hover:underline"
                             >
-                              {slot.organizationShort}
-                            </span>
-                          ))}
-                          {daySlots.length > 2 && (
-                            <span className="text-[10px] font-semibold text-[#1E3A8A]">
-                              +{daySlots.length - 2} lagi
-                            </span>
+                              Lihat Detail Pengajuan →
+                            </Link>
+                          ) : (
+                            <span />
+                          )}
+                          {role === 'DEKANAT' && slot.status === 'BLOCK' && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 px-2 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+                              onClick={() => void handleUnblockSlot(slot.id)}
+                            >
+                              <Unlock className="h-3.5 w-3.5" />
+                              Buka Blokir
+                            </Button>
                           )}
                         </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="grid">
+            <Card>
+              <CardContent className="p-5">
+                <VenueSlotPicker
+                  value={pickerVal}
+                  onChange={setPickerVal}
+                  venues={venues}
+                  slots={slots}
+                />
               </CardContent>
             </Card>
+          </TabsContent>
+        </Tabs>
+      )}
 
-            {/* Right: Selected Day Details */}
-            <Card className="lg:col-span-4">
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-base">Jadwal Tanggal {selectedDay}</CardTitle>
-                  <Badge variant="primary">{selectedDaySlots.length} Slot</Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {selectedDaySlots.length === 0 ? (
-                  <div className="rounded-[10px] border border-dashed border-emerald-300 bg-emerald-50/40 p-6 text-center text-xs text-emerald-800">
-                    <p className="font-bold">Seluruh gedung tersedia!</p>
-                    <p className="mt-1 text-emerald-700">
-                      Belum ada penguncian jadwal pada tanggal {selectedDay}.
-                    </p>
-                  </div>
-                ) : (
-                  selectedDaySlots.map((slot) => (
-                    <div
-                      key={slot.id}
-                      className="rounded-[10px] border border-slate-200 bg-slate-50/60 p-3.5 text-xs"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <Badge variant="outline">{slot.organizationShort}</Badge>
-                        <SlotStatusBadge status={slot.status} />
-                      </div>
-                      <p className="mt-2 font-bold text-slate-900">{slot.title}</p>
-                      <div className="mt-2 space-y-1 text-slate-600">
-                        <p className="flex items-center gap-1.5">
-                          <Building2 className="h-3.5 w-3.5 text-[#1E3A8A]" />
-                          {slot.venueName}
-                        </p>
-                        <p className="flex items-center gap-1.5">
-                          <Clock className="h-3.5 w-3.5 text-[#1E3A8A]" />
-                          {slot.timeLabel}
-                        </p>
-                      </div>
-                      {slot.submissionId && (
-                        <Link
-                          href={
-                            role === 'ORMAWA'
-                              ? `/pengajuan/${slot.submissionId}`
-                              : `/telaah/${slot.submissionId}`
-                          }
-                          className="mt-2.5 inline-block font-bold text-[#1E3A8A] hover:underline"
-                        >
-                          Lihat Detail Pengajuan →
-                        </Link>
-                      )}
-                    </div>
-                  ))
-                )}
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-
-        {/* Matrix View */}
-        <TabsContent value="grid">
-          <Card>
-            <CardContent className="p-5">
-              <VenueSlotPicker
-                value={pickerVal}
-                onChange={setPickerVal}
-                venues={venues}
-                slots={slots}
-              />
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
-
-      {/* Dekanat Block Venue Dialog */}
       <Dialog open={blockOpen} onOpenChange={setBlockOpen}>
         <DialogContent>
           <DialogHeader>
@@ -482,6 +550,7 @@ export default function CalendarPage() {
               <Textarea
                 value={blockReason}
                 onChange={(e) => setBlockReason(e.target.value)}
+                placeholder="Contoh: Rapat Senat & Pemeliharaan Sistem Audio Gedung"
                 rows={2}
               />
             </div>

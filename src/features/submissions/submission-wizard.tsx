@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { useRolePreview } from '@/components/providers/role-preview-provider';
+import { useAuth } from '@/components/providers/auth-provider';
 import { ConflictDialog } from '@/components/shared/dialogs';
 import { FileDropzone, type UploadedFileMeta } from '@/components/shared/file-dropzone';
 import { PageHeader } from '@/components/shared/page-header';
@@ -29,13 +29,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input, Label, SelectField, Textarea } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/toggle-controls';
 import { VenueSlotPicker, type SelectedSlotValue } from '@/features/schedule/venue-slot-picker';
-import {
-  SAMPLE_VENUES,
-  SAMPLE_VENUE_SLOTS,
-  type SampleSubmission,
-  type SampleVenue,
-  type SampleVenueSlot,
-} from '@/lib/sample-data';
+import type { SubmissionItem, VenueItem, VenueSlotItem } from '@/types/sipena';
 import { SYSTEM_MESSAGES } from '@/lib/status';
 import { cn } from '@/lib/utils';
 
@@ -43,7 +37,7 @@ const WIZARD_STEPS = [
   { id: 1, title: 'Info Kegiatan', sub: 'Judul, deskripsi & mode' },
   { id: 2, title: 'Jadwal & Gedung', sub: 'Slot anti-bentrok & rundown' },
   { id: 3, title: 'Unggah Proposal PDF', sub: 'Wajib PDF maks. 10 MB' },
-  { id: 4, title: 'Pratinjau & Kirim', sub: 'Konfirmasi pengajuan' },
+  { id: 4, title: 'Konfirmasi & Kirim', sub: 'Ringkasan pengajuan' },
 ];
 
 export function SubmissionWizard({
@@ -51,16 +45,16 @@ export function SubmissionWizard({
   initialSubmission,
 }: {
   mode: 'create' | 'revision';
-  initialSubmission?: SampleSubmission;
+  initialSubmission?: SubmissionItem;
 }) {
   const router = useRouter();
-  const { user, backendConfigured, isAuthenticated } = useRolePreview();
+  const { user, isAuthenticated } = useAuth();
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
 
-  const [venues, setVenues] = useState<SampleVenue[]>(SAMPLE_VENUES);
-  const [slots, setSlots] = useState<SampleVenueSlot[]>(SAMPLE_VENUE_SLOTS);
-  const [activeSlotConflict, setActiveSlotConflict] = useState<SampleVenueSlot | null>(null);
+  const [venues, setVenues] = useState<VenueItem[]>([]);
+  const [slots, setSlots] = useState<VenueSlotItem[]>([]);
+  const [activeSlotConflict, setActiveSlotConflict] = useState<VenueSlotItem | null>(null);
   const [serverConflict, setServerConflict] = useState<{
     venueName: string;
     requestedTime: string;
@@ -83,11 +77,17 @@ export function SubmissionWizard({
   const [onlineStart, setOnlineStart] = useState('09:00');
   const [onlineEnd, setOnlineEnd] = useState('12:00');
   const [slot, setSlot] = useState<SelectedSlotValue>({
-    date: '2026-12-18',
-    venueId: SAMPLE_VENUES[2]?.id ?? 'ven-3',
-    venueName: SAMPLE_VENUES[2]?.name ?? 'Ruang Seminar Lantai 2',
-    startHour: 14,
-    endHour: 17,
+    date: initialSubmission?.startAtIso
+      ? new Date(initialSubmission.startAtIso).toLocaleDateString('en-CA', {
+          timeZone: 'Asia/Jakarta',
+        })
+      : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', {
+          timeZone: 'Asia/Jakarta',
+        }),
+    venueId: initialSubmission?.venueId ?? '',
+    venueName: initialSubmission?.venueName ?? '',
+    startHour: 9,
+    endHour: 12,
   });
   const [rundown, setRundown] = useState(
     initialSubmission?.rundown ?? [
@@ -102,19 +102,23 @@ export function SubmissionWizard({
   );
   const [confirmed, setConfirmed] = useState(false);
 
-  // Load live venues & slots from Supabase when authenticated
+  // Load live venues & slots from backend
   useEffect(() => {
-    if (!backendConfigured || !isAuthenticated) return;
-    fetch('/api/calendar')
+    if (!isAuthenticated) return;
+    fetch('/api/calendar', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.venues?.length) {
           setVenues(data.venues);
-          setSlot((prev) => ({
-            ...prev,
-            venueId: data.venues[0].id,
-            venueName: data.venues[0].name,
-          }));
+          setSlot((prev) =>
+            prev.venueId
+              ? prev
+              : {
+                  ...prev,
+                  venueId: data.venues[0].id,
+                  venueName: data.venues[0].name,
+                },
+          );
         }
         if (Array.isArray(data?.slots)) {
           setSlots(
@@ -166,7 +170,7 @@ export function SubmissionWizard({
         }
       })
       .catch(() => undefined);
-  }, [backendConfigured, isAuthenticated]);
+  }, [isAuthenticated]);
 
   const selectedVenue = venues.find((v) => v.id === slot.venueId);
   const participantsNum = Number(targetParticipants) || 0;
@@ -270,18 +274,6 @@ export function SubmissionWizard({
       }
     } else if (title.trim().length < 5) {
       toast.error('Isi judul kegiatan minimal 5 karakter sebelum menyimpan draft');
-      return;
-    }
-
-    if (!backendConfigured || !isAuthenticated) {
-      toast.success(
-        asDraft
-          ? 'Draft pengajuan disimpan'
-          : mode === 'revision'
-            ? 'Revisi proposal berhasil dikirim ulang'
-            : 'Pengajuan dikirim ke Dosen Pembina & slot dikunci HOLD',
-      );
-      router.push(initialSubmission ? `/pengajuan/${initialSubmission.id}` : '/pengajuan');
       return;
     }
 
@@ -557,7 +549,7 @@ export function SubmissionWizard({
 
               <div className="space-y-1.5">
                 <Label>Organisasi Pengaju</Label>
-                <Input value={user.organizationName ?? 'ORMAWA Fasilkom Unsri'} disabled />
+                <Input value={user?.organizationName ?? 'ORMAWA Fasilkom Unsri'} disabled />
               </div>
             </div>
 
@@ -764,11 +756,11 @@ export function SubmissionWizard({
         </Card>
       )}
 
-      {/* STEP 4: PRATINJAU & KIRIM */}
+      {/* STEP 4: KONFIRMASI & KIRIM */}
       {step === 4 && (
         <Card>
           <CardHeader>
-            <CardTitle>Langkah 4 — Pratinjau &amp; Konfirmasi Pengajuan</CardTitle>
+            <CardTitle>Langkah 4 — Konfirmasi &amp; Kirim Pengajuan</CardTitle>
             <CardDescription>
               Periksa kembali seluruh data sebelum dikirim ke tahap penelaahan.
             </CardDescription>
@@ -782,7 +774,7 @@ export function SubmissionWizard({
               <div>
                 <p className="text-xs text-slate-500">Organisasi Pengaju</p>
                 <p className="font-semibold text-slate-800">
-                  {user.organizationName ?? 'ORMAWA Fasilkom Unsri'}
+                  {user?.organizationName ?? 'ORMAWA Fasilkom Unsri'}
                 </p>
               </div>
               <div>

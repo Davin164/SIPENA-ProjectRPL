@@ -6,12 +6,12 @@ import {
   CalendarDays,
   CheckCircle2,
   ClipboardCheck,
-  Clock,
+  Loader2,
   Search,
   Stamp,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { useRolePreview } from '@/components/providers/role-preview-provider';
+import { useEffect, useMemo, useState } from 'react';
+import { useAuth } from '@/components/providers/auth-provider';
 import { EmptyState } from '@/components/shared/empty-state';
 import { PageHeader } from '@/components/shared/page-header';
 import { MiniStageStepper } from '@/components/shared/stage-stepper';
@@ -21,14 +21,41 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input, SelectField } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { SAMPLE_ORGANIZATIONS, SAMPLE_SUBMISSIONS } from '@/lib/sample-data';
 import { ROLE_LABELS } from '@/lib/status';
+import type { OrganizationItem, SubmissionItem } from '@/types/sipena';
 
 export default function ReviewerQueuePage() {
-  const { role } = useRolePreview();
+  const { role } = useAuth();
+  const [submissions, setSubmissions] = useState<SubmissionItem[]>([]);
+  const [orgs, setOrgs] = useState<OrganizationItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<'MY_STAGE' | 'ALL'>('MY_STAGE');
   const [query, setQuery] = useState('');
   const [orgFilter, setOrgFilter] = useState('ALL');
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetch('/api/submissions', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      fetch('/api/admin/organizations', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ])
+      .then(([subData, orgData]) => {
+        if (!active) return;
+        if (Array.isArray(subData?.submissions)) setSubmissions(subData.submissions);
+        if (Array.isArray(orgData?.organizations)) setOrgs(orgData.organizations);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const targetStatus =
     role === 'PEMBINA'
@@ -40,13 +67,13 @@ export default function ReviewerQueuePage() {
           : 'REVIEW_PEMBINA';
 
   const myStageItems = useMemo(
-    () => SAMPLE_SUBMISSIONS.filter((s) => s.status === targetStatus),
-    [targetStatus],
+    () => submissions.filter((s) => s.status === targetStatus),
+    [submissions, targetStatus],
   );
 
   const allReviewable = useMemo(
     () =>
-      SAMPLE_SUBMISSIONS.filter((s) =>
+      submissions.filter((s) =>
         [
           'REVIEW_PEMBINA',
           'REVISI_PEMBINA',
@@ -57,7 +84,7 @@ export default function ReviewerQueuePage() {
           'DISETUJUI',
         ].includes(s.status),
       ),
-    [],
+    [submissions],
   );
 
   const sourceList = tab === 'MY_STAGE' ? myStageItems : allReviewable;
@@ -75,19 +102,20 @@ export default function ReviewerQueuePage() {
     });
   }, [sourceList, query, orgFilter]);
 
+  const activeRole = role ?? 'PEMBINA';
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title={role === 'DEKANAT' ? 'Antrean Pengesahan Proposal' : 'Antrean Telaah Proposal'}
-        description={`Mode peran aktif: ${ROLE_LABELS[role].name}. Buka berkas untuk telaah split-screen PDF dan tanda tangan digital.`}
+        title={activeRole === 'DEKANAT' ? 'Antrean Pengesahan Proposal' : 'Antrean Telaah Proposal'}
+        description={`Peran aktif: ${ROLE_LABELS[activeRole].name}. Buka berkas untuk telaah dokumen PDF dan pembubuhan stempel TTD QR.`}
         badge={
-          <Badge variant={role === 'DEKANAT' ? 'primary' : 'info'}>
+          <Badge variant={activeRole === 'DEKANAT' ? 'primary' : 'info'}>
             {myStageItems.length} Menunggu Tahap Ini
           </Badge>
         }
       />
 
-      {/* Filter Row */}
       <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
         <Tabs value={tab} onValueChange={(v) => setTab(v as 'MY_STAGE' | 'ALL')}>
           <TabsList>
@@ -114,24 +142,32 @@ export default function ReviewerQueuePage() {
             className="sm:w-48"
           >
             <option value="ALL">Semua ORMAWA</option>
-            {SAMPLE_ORGANIZATIONS.filter((o) => o.status === 'ACTIVE').map((org) => (
-              <option key={org.id} value={org.shortName}>
-                {org.shortName}
-              </option>
-            ))}
+            {orgs
+              .filter((o) => o.status === 'ACTIVE')
+              .map((org) => (
+                <option key={org.id} value={org.shortName}>
+                  {org.shortName}
+                </option>
+              ))}
           </SelectField>
         </div>
       </div>
 
-      {/* Queue List */}
-      {filtered.length === 0 ? (
+      {loading ? (
+        <div className="flex items-center justify-center py-14 text-slate-500">
+          <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#1E3A8A]" />
+          <span className="text-sm font-medium">Memuat antrean telaah...</span>
+        </div>
+      ) : filtered.length === 0 ? (
         <EmptyState
           title="Tidak ada berkas pada filter ini"
-          description="Gunakan tab 'Semua Berkas Masuk' atau ganti peran melalui Role Switcher di bilah atas untuk meninjau antrean tahap lain."
+          description="Semua proposal pada tahap ini telah selesai ditelaah, atau coba ubah filter pencarian."
           action={
-            <Button variant="outline" onClick={() => setTab('ALL')}>
-              Tampilkan Semua Berkas Masuk
-            </Button>
+            tab === 'MY_STAGE' ? (
+              <Button variant="outline" onClick={() => setTab('ALL')}>
+                Tampilkan Semua Berkas Masuk
+              </Button>
+            ) : undefined
           }
         />
       ) : (
@@ -157,12 +193,6 @@ export default function ReviewerQueuePage() {
                       <Badge variant="primary">{sub.organizationShort}</Badge>
                       <StatusBadge status={sub.status} compact />
                       <SlotStatusBadge status={sub.slotStatus} />
-                      {sub.waitingLabel && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                          <Clock className="h-3 w-3" />
-                          {sub.waitingLabel}
-                        </span>
-                      )}
                     </div>
 
                     <h2 className="text-base font-extrabold text-slate-900">{sub.title}</h2>
@@ -197,13 +227,13 @@ export default function ReviewerQueuePage() {
                   <div className="flex shrink-0 items-center gap-2">
                     <Button variant={isActionableHere ? 'primary' : 'outline'} asChild>
                       <Link href={`/telaah/${sub.id}`}>
-                        {role === 'DEKANAT' ? (
+                        {activeRole === 'DEKANAT' ? (
                           <Stamp className="h-4 w-4" />
                         ) : (
                           <ClipboardCheck className="h-4 w-4" />
                         )}
                         {isActionableHere
-                          ? role === 'DEKANAT'
+                          ? activeRole === 'DEKANAT'
                             ? 'Telaah & Sahkan Final'
                             : 'Mulai Telaah & TTD'
                           : 'Buka Workspace'}

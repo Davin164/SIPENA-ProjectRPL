@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Checkbox } from '@/components/ui/toggle-controls';
-import type { SampleSubmission, SampleUser } from '@/lib/sample-data';
+import type { SubmissionItem, UserProfile } from '@/types/sipena';
 
 export function SignatureDialog({
   open,
@@ -26,19 +26,18 @@ export function SignatureDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  submission: SampleSubmission;
-  signer: SampleUser;
+  submission: SubmissionItem;
+  signer: UserProfile;
   stageLabel: string;
   onSigned: (generated: { id: string; signedAt: string; sha256: string }) => void;
 }) {
   const [consent, setConsent] = useState(false);
 
-  const generatedSigId = useMemo(
-    () => `33333333-3333-4333-8333-${submission.code.replace(/[^0-9]/g, '').padEnd(12, '0')}`,
-    [submission.code],
+  const previewId = useMemo(
+    () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : submission.id),
+    [submission.id],
   );
-  const generatedHash =
-    '8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4';
+  const documentHash = submission.documents[0]?.sha256 ?? 'Menunggu konfirmasi server';
 
   const handleConfirmSign = () => {
     if (!consent) {
@@ -54,13 +53,13 @@ export function SignatureDialog({
     }).format(new Date());
 
     onSigned({
-      id: generatedSigId,
+      id: previewId,
       signedAt: `${nowLabel} WIB`,
-      sha256: generatedHash,
+      sha256: documentHash,
     });
     onOpenChange(false);
     setConsent(false);
-    toast.success(`Stempel TTD QR ${stageLabel} & hash SHA-256 berhasil disematkan`);
+    toast.success(`Persetujuan stempel TTD QR ${stageLabel} siap diterbitkan`);
   };
 
   return (
@@ -71,14 +70,13 @@ export function SignatureDialog({
             <QrCode className="h-4 w-4" />
             Pembubuhan Tanda Tangan QR Digital
           </div>
-          <DialogTitle>Pratinjau Stempel QR Lembar Pengesahan</DialogTitle>
+          <DialogTitle>Konfirmasi Stempel QR Lembar Pengesahan</DialogTitle>
           <DialogDescription>
-            Sistem menghasilkan stempel QR unik yang langsung ditempel pada halaman pengesahan PDF{' '}
-            <strong>{submission.code}</strong> dan dapat dipindai untuk verifikasi keaslian.
+            Server akan menerbitkan UUID Tanda Tangan Digital permanen yang tercatat pada registri
+            pengesahan PDF <strong>{submission.code}</strong>.
           </DialogDescription>
         </DialogHeader>
 
-        {/* Simulated Signature Sheet Preview */}
         <div className="space-y-3 rounded-[12px] border border-slate-200 bg-slate-50 p-4">
           <div className="border-b border-slate-200 pb-2.5">
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#1E3A8A]">
@@ -87,7 +85,6 @@ export function SignatureDialog({
             <p className="mt-0.5 text-xs font-bold text-slate-900">{submission.title}</p>
           </div>
 
-          {/* Prior Signatures */}
           {submission.signatures.length > 0 && (
             <div className="space-y-1.5">
               <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
@@ -110,25 +107,24 @@ export function SignatureDialog({
             </div>
           )}
 
-          {/* Active QR Stamp Preview */}
           <div>
             <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-[#1E3A8A]">
               Stempel TTD QR yang Akan Ditempel
             </p>
             <QrSignatureStamp
-              signatureId={generatedSigId}
+              signatureId={previewId}
               stageLabel={stageLabel}
               signerName={signer.name}
               signerTitle={signer.positionTitle}
-              signedAt="Otomatis saat disahkan"
-              sha256={generatedHash}
-              darkColor="#1E3A8A"
+              signedAt="Diterbitkan otomatis saat disahkan"
+              sha256={documentHash}
+              darkColor={signer.qrColor === '#0F172A' ? '#0F172A' : '#1E3A8A'}
+              showEmblem={signer.showEmblem ?? true}
               compact
             />
           </div>
         </div>
 
-        {/* Consent Checkbox */}
         <div className="flex items-start gap-3 rounded-[10px] border border-blue-200 bg-blue-50/50 p-3.5">
           <Checkbox
             id="sig-consent"
@@ -152,7 +148,7 @@ export function SignatureDialog({
           </Button>
           <Button variant="primary" onClick={handleConfirmSign}>
             <QrCode className="h-4 w-4" />
-            Generate &amp; Tempel TTD QR
+            Konfirmasi &amp; Tempel TTD QR
           </Button>
         </DialogFooter>
       </DialogContent>

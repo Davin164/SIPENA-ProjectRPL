@@ -5,11 +5,13 @@ import {
   CalendarDays,
   FilePlus2,
   FolderUp,
+  Loader2,
   MapPin,
   RotateCcw,
   Search,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useAuth } from '@/components/providers/auth-provider';
 import { EmptyState } from '@/components/shared/empty-state';
 import { PageHeader } from '@/components/shared/page-header';
 import { MiniStageStepper } from '@/components/shared/stage-stepper';
@@ -18,18 +20,50 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { SAMPLE_SUBMISSIONS } from '@/lib/sample-data';
+import type { SubmissionItem } from '@/types/sipena';
 
 type FilterTab = 'ALL' | 'ACTIVE' | 'REVISION' | 'LPJ' | 'DRAFT';
 
 export default function OrmawaSubmissionsPage() {
+  const { user } = useAuth();
+  const [myList, setMyList] = useState<SubmissionItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<FilterTab>('ALL');
   const [query, setQuery] = useState('');
 
-  const myList = useMemo(
-    () => SAMPLE_SUBMISSIONS.filter((s) => s.organizationShort === 'HIMSI'),
-    [],
+  useEffect(() => {
+    let active = true;
+    fetch('/api/submissions', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data?.submissions)) {
+          setMyList(data.submissions);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const revisionCount = useMemo(
+    () => myList.filter((s) => s.status.startsWith('REVISI_')).length,
+    [myList],
   );
+  const lpjCount = useMemo(
+    () =>
+      myList.filter((s) =>
+        ['PELAKSANAAN', 'MENUNGGU_VERIFIKASI_LPJ_SPJ', 'REVISI_LPJ_SPJ', 'SELESAI_ARSIP'].includes(
+          s.status,
+        ),
+      ).length,
+    [myList],
+  );
+  const draftCount = useMemo(() => myList.filter((s) => s.status === 'DRAFT').length, [myList]);
 
   const filtered = useMemo(() => {
     return myList.filter((item) => {
@@ -42,13 +76,18 @@ export default function OrmawaSubmissionsPage() {
 
       if (!matchQ) return false;
       if (tab === 'ACTIVE') {
-        return ['REVIEW_PEMBINA', 'REVIEW_BEM', 'REVIEW_DEKANAT', 'DISETUJUI'].includes(item.status);
+        return ['REVIEW_PEMBINA', 'REVIEW_BEM', 'REVIEW_DEKANAT', 'DISETUJUI'].includes(
+          item.status,
+        );
       }
       if (tab === 'REVISION') return item.status.startsWith('REVISI_');
       if (tab === 'LPJ') {
-        return ['PELAKSANAAN', 'MENUNGGU_VERIFIKASI_LPJ_SPJ', 'REVISI_LPJ_SPJ', 'SELESAI_ARSIP'].includes(
-          item.status,
-        );
+        return [
+          'PELAKSANAAN',
+          'MENUNGGU_VERIFIKASI_LPJ_SPJ',
+          'REVISI_LPJ_SPJ',
+          'SELESAI_ARSIP',
+        ].includes(item.status);
       }
       if (tab === 'DRAFT') return item.status === 'DRAFT';
       return true;
@@ -59,7 +98,9 @@ export default function OrmawaSubmissionsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Pengajuan Kegiatan Saya"
-        description="Riwayat seluruh proposal, revisi, status kunci gedung, dan pelaporan LPJ/SPJ HIMSI."
+        description={`Riwayat seluruh proposal, revisi, status kunci gedung, dan pelaporan LPJ/SPJ ${
+          user?.organizationShort ?? 'ORMAWA'
+        }.`}
         actions={
           <Button variant="primary" asChild>
             <Link href="/pengajuan/baru">
@@ -76,9 +117,9 @@ export default function OrmawaSubmissionsPage() {
           <TabsList>
             <TabsTrigger value="ALL">Semua ({myList.length})</TabsTrigger>
             <TabsTrigger value="ACTIVE">Diproses &amp; Disetujui</TabsTrigger>
-            <TabsTrigger value="REVISION">Perlu Revisi (1)</TabsTrigger>
-            <TabsTrigger value="LPJ">Fase LPJ/SPJ (2)</TabsTrigger>
-            <TabsTrigger value="DRAFT">Draft (1)</TabsTrigger>
+            <TabsTrigger value="REVISION">Perlu Revisi ({revisionCount})</TabsTrigger>
+            <TabsTrigger value="LPJ">Fase LPJ/SPJ ({lpjCount})</TabsTrigger>
+            <TabsTrigger value="DRAFT">Draft ({draftCount})</TabsTrigger>
           </TabsList>
         </Tabs>
 
@@ -93,8 +134,12 @@ export default function OrmawaSubmissionsPage() {
         </div>
       </div>
 
-      {/* Desktop Table */}
-      {filtered.length === 0 ? (
+      {loading ? (
+        <div className="flex items-center justify-center py-14 text-slate-500">
+          <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#1E3A8A]" />
+          <span className="text-sm font-medium">Memuat daftar pengajuan...</span>
+        </div>
+      ) : filtered.length === 0 ? (
         <EmptyState
           title="Belum ada pengajuan pada kategori ini"
           description="Coba ubah filter atau mulai ajukan proposal kegiatan ORMAWA baru."
@@ -151,15 +196,15 @@ export default function OrmawaSubmissionsPage() {
                       </td>
                       <td className="px-5 py-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          {sub.status.startsWith('REVISI_') && (
+                          {(sub.status.startsWith('REVISI_') || sub.status === 'DRAFT') && (
                             <Button variant="accent" size="sm" asChild>
                               <Link href={`/pengajuan/${sub.id}/edit`}>
                                 <RotateCcw className="h-3.5 w-3.5" />
-                                Revisi
+                                {sub.status === 'DRAFT' ? 'Lanjutkan' : 'Revisi'}
                               </Link>
                             </Button>
                           )}
-                          {(sub.status === 'PELAKSANAAN' || sub.status === 'DISETUJUI') && (
+                          {['PELAKSANAAN', 'DISETUJUI', 'REVISI_LPJ_SPJ'].includes(sub.status) && (
                             <Button variant="outline" size="sm" asChild>
                               <Link href={`/pengajuan/${sub.id}/lpj`}>
                                 <FolderUp className="h-3.5 w-3.5" />
@@ -179,7 +224,6 @@ export default function OrmawaSubmissionsPage() {
             </div>
           </Card>
 
-          {/* Mobile Cards */}
           <div className="space-y-3 md:hidden">
             {filtered.map((sub) => (
               <Card key={sub.id}>
@@ -188,7 +232,10 @@ export default function OrmawaSubmissionsPage() {
                     <span className="font-mono text-xs font-bold text-[#1E3A8A]">{sub.code}</span>
                     <StatusBadge status={sub.status} compact />
                   </div>
-                  <Link href={`/pengajuan/${sub.id}`} className="block text-sm font-bold text-slate-900">
+                  <Link
+                    href={`/pengajuan/${sub.id}`}
+                    className="block text-sm font-bold text-slate-900"
+                  >
                     {sub.title}
                   </Link>
                   <div className="space-y-1 text-xs text-slate-500">
@@ -204,9 +251,11 @@ export default function OrmawaSubmissionsPage() {
                   <div className="flex items-center justify-between border-t border-slate-100 pt-3">
                     <MiniStageStepper status={sub.status} />
                     <div className="flex gap-1.5">
-                      {sub.status.startsWith('REVISI_') && (
+                      {(sub.status.startsWith('REVISI_') || sub.status === 'DRAFT') && (
                         <Button variant="accent" size="sm" asChild>
-                          <Link href={`/pengajuan/${sub.id}/edit`}>Revisi</Link>
+                          <Link href={`/pengajuan/${sub.id}/edit`}>
+                            {sub.status === 'DRAFT' ? 'Edit' : 'Revisi'}
+                          </Link>
                         </Button>
                       )}
                       <Button variant="outline" size="sm" asChild>

@@ -6,12 +6,7 @@ import { ConflictDialog } from '@/components/shared/dialogs';
 import { SlotStatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Input, Label, SelectField } from '@/components/ui/input';
-import {
-  SAMPLE_VENUES,
-  SAMPLE_VENUE_SLOTS,
-  type SampleVenue,
-  type SampleVenueSlot,
-} from '@/lib/sample-data';
+import type { VenueItem, VenueSlotItem } from '@/types/sipena';
 import { SYSTEM_MESSAGES } from '@/lib/status';
 import { cn } from '@/lib/utils';
 
@@ -28,17 +23,17 @@ export interface SelectedSlotValue {
 export function VenueSlotPicker({
   value,
   onChange,
-  venues = SAMPLE_VENUES,
-  slots = SAMPLE_VENUE_SLOTS,
+  venues = [],
+  slots = [],
   onConflictChange,
 }: {
   value: SelectedSlotValue;
   onChange: (next: SelectedSlotValue) => void;
-  venues?: SampleVenue[];
-  slots?: SampleVenueSlot[];
-  onConflictChange?: (conflict: SampleVenueSlot | null) => void;
+  venues?: VenueItem[];
+  slots?: VenueSlotItem[];
+  onConflictChange?: (conflict: VenueSlotItem | null) => void;
 }) {
-  const [conflictSlot, setConflictSlot] = useState<SampleVenueSlot | null>(null);
+  const [conflictSlot, setConflictSlot] = useState<VenueSlotItem | null>(null);
   const [requestedLabel, setRequestedLabel] = useState('');
 
   const slotsForDate = useMemo(
@@ -46,7 +41,7 @@ export function VenueSlotPicker({
     [slots, value.date],
   );
 
-  const findOccupyingSlot = (venueId: string, hour: number): SampleVenueSlot | undefined =>
+  const findOccupyingSlot = (venueId: string, hour: number): VenueSlotItem | undefined =>
     slotsForDate.find((s) => s.venueId === venueId && hour >= s.startHour && hour < s.endHour);
 
   // Real-time overlap check for the currently selected venue + [startHour, endHour) range

@@ -4,20 +4,21 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   Building2,
   CalendarDays,
   CheckCircle2,
   FileSignature,
-  RefreshCw,
+  Loader2,
   RotateCcw,
   Send,
   ShieldCheck,
   Stamp,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { useRolePreview } from '@/components/providers/role-preview-provider';
+import { useAuth } from '@/components/providers/auth-provider';
 import { ConcurrencyDialog } from '@/components/shared/dialogs';
 import { PdfPreviewPane } from '@/components/shared/pdf-preview-pane';
 import { QrSignatureStamp } from '@/components/shared/qr-signature-stamp';
@@ -28,17 +29,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label, Textarea } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SignatureDialog } from '@/features/review/signature-dialog';
-import { SAMPLE_SUBMISSIONS } from '@/lib/sample-data';
 import { ROLE_LABELS, SYSTEM_MESSAGES } from '@/lib/status';
 import { cn } from '@/lib/utils';
+import type { SubmissionItem } from '@/types/sipena';
 
 export default function ReviewerWorkspacePage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { role, user, backendConfigured, isAuthenticated } = useRolePreview();
+  const { role, user } = useAuth();
 
-  const submission =
-    SAMPLE_SUBMISSIONS.find((s) => s.id === params.id) ?? SAMPLE_SUBMISSIONS[4]!;
+  const [submission, setSubmission] = useState<SubmissionItem | null>(null);
+  const [rawUpdatedAt, setRawUpdatedAt] = useState<string | undefined>(undefined);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [decision, setDecision] = useState<'APPROVE' | 'REVISE'>('APPROVE');
   const [signedStamp, setSignedStamp] = useState<{
@@ -52,7 +55,61 @@ export default function ReviewerWorkspacePage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [sigDialogOpen, setSigDialogOpen] = useState(false);
   const [concurrencyOpen, setConcurrencyOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [mobilePane, setMobilePane] = useState<'PDF' | 'PANEL'>('PANEL');
+
+  useEffect(() => {
+    if (!params.id) return;
+    let active = true;
+    fetch(`/api/submissions/${encodeURIComponent(params.id)}`, { cache: 'no-store' })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!active) return;
+        if (!res.ok || !data.submission) {
+          setLoadError(data.error ?? 'Pengajuan tidak ditemukan atau tidak berada dalam wewenang Anda');
+          return;
+        }
+        setSubmission(data.submission);
+        setRawUpdatedAt(data.rawUpdatedAt);
+      })
+      .catch(() => {
+        if (active) setLoadError('Gagal memuat detail proposal');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [params.id]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20 text-slate-500">
+        <Loader2 className="mr-2 h-6 w-6 animate-spin text-[#1E3A8A]" />
+        <span className="text-sm font-medium">Memuat workspace telaah...</span>
+      </div>
+    );
+  }
+
+  if (!submission || !user || !role) {
+    return (
+      <Card className="mx-auto max-w-lg border-red-200 bg-red-50/40 text-center">
+        <CardContent className="p-8">
+          <AlertTriangle className="mx-auto h-10 w-10 text-red-600" />
+          <h1 className="mt-3 text-lg font-extrabold text-red-900">Berkas Tidak Tersedia</h1>
+          <p className="mt-1 text-sm text-red-700">{loadError}</p>
+          <Button variant="outline" className="mt-5" asChild>
+            <Link href="/telaah">
+              <ArrowLeft className="h-4 w-4" />
+              Kembali ke Antrean Telaah
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   const stageLabel =
     role === 'DEKANAT'
@@ -68,57 +125,72 @@ export default function ReviewerWorkspacePage() {
         ? 'Teruskan ke Dekanat'
         : 'Teruskan ke BEM';
 
+  const expectedStageStatus =
+    role === 'PEMBINA'
+      ? 'REVIEW_PEMBINA'
+      : role === 'BEM'
+        ? 'REVIEW_BEM'
+        : role === 'DEKANAT'
+          ? 'REVIEW_DEKANAT'
+          : '';
+  const canTakeAction = submission.status === expectedStageStatus;
+
   const handleSubmitDecision = async () => {
     setFormError(null);
+    if (!canTakeAction) {
+      setFormError('Status pengajuan saat ini tidak berada pada antrean tahap Anda.');
+      return;
+    }
     if (decision === 'APPROVE' && !hasSignedThisStage) {
       setFormError(SYSTEM_MESSAGES.SIGNATURE_REQUIRED);
       toast.error(SYSTEM_MESSAGES.SIGNATURE_REQUIRED);
       return;
     }
-    if (decision === 'REVISE' && !notes.trim()) {
+    if (decision === 'REVISE' && notes.trim().length < 5) {
       setFormError(SYSTEM_MESSAGES.REVISION_NOTES_REQUIRED);
       toast.error(SYSTEM_MESSAGES.REVISION_NOTES_REQUIRED);
       return;
     }
 
-    if (backendConfigured && isAuthenticated) {
-      try {
-        const res = await fetch(`/api/submissions/${params.id}/review`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            decision,
-            notes: notes.trim(),
-            returnTo,
-            signedQrConsent: hasSignedThisStage,
-          }),
-        });
-        const data = await res.json();
-        if (res.status === 409) {
-          setConcurrencyOpen(true);
-          return;
-        }
-        if (!res.ok) {
-          setFormError(data.error ?? 'Gagal memproses keputusan telaah');
-          toast.error(data.error ?? 'Gagal memproses keputusan telaah');
-          return;
-        }
-      } catch {
-        toast.error('Gagal terhubung ke server');
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/submissions/${encodeURIComponent(submission.id)}/review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          decision,
+          notes: notes.trim(),
+          returnTo,
+          signedQrConsent: hasSignedThisStage,
+          expectedUpdatedAt: rawUpdatedAt,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409) {
+        setConcurrencyOpen(true);
         return;
       }
-    }
+      if (!res.ok) {
+        setFormError(data.error ?? 'Gagal memproses keputusan telaah');
+        toast.error(data.error ?? 'Gagal memproses keputusan telaah');
+        return;
+      }
 
-    if (decision === 'APPROVE') {
-      toast.success(`${forwardLabel} berhasil diproses`);
-    } else {
-      toast.success(
-        `Permintaan revisi dikirim ke ORMAWA (tujuan kembali: ${
-          returnTo === 'PEMBINA' ? 'Dosen Pembina' : stageLabel
-        })`,
-      );
+      if (decision === 'APPROVE') {
+        toast.success(`${forwardLabel} berhasil diproses & tercatat di registri QR`);
+      } else {
+        toast.success(
+          `Permintaan revisi dikirim ke ORMAWA (tujuan kembali: ${
+            returnTo === 'PEMBINA' ? 'Dosen Pembina' : stageLabel
+          })`,
+        );
+      }
+      router.push('/telaah');
+    } catch {
+      toast.error('Gagal terhubung ke server');
+    } finally {
+      setSubmitting(false);
     }
-    router.push('/telaah');
   };
 
   const previewSignatures = signedStamp
@@ -137,7 +209,6 @@ export default function ReviewerWorkspacePage() {
 
   return (
     <div className="space-y-4">
-      {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="sm" asChild>
@@ -148,13 +219,6 @@ export default function ReviewerWorkspacePage() {
           </Button>
           <span className="font-mono text-xs font-bold text-[#1E3A8A]">{submission.code}</span>
           <StatusBadge status={submission.status} compact />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setConcurrencyOpen(true)}>
-            <RefreshCw className="h-3.5 w-3.5" />
-            Uji Konflik Bersamaan
-          </Button>
         </div>
       </div>
 
@@ -168,7 +232,7 @@ export default function ReviewerWorkspacePage() {
             mobilePane === 'PDF' ? 'bg-white text-[#1E3A8A] shadow-sm' : 'text-slate-600',
           )}
         >
-          Pratinjau Dokumen PDF
+          Dokumen PDF
         </button>
         <button
           type="button"
@@ -184,7 +248,6 @@ export default function ReviewerWorkspacePage() {
 
       {/* 60:40 Split Screen Desktop Workspace */}
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Left 60% (7 cols): PDF Viewer */}
         <div
           className={cn(
             'min-h-[680px] lg:col-span-7 lg:block',
@@ -204,7 +267,6 @@ export default function ReviewerWorkspacePage() {
           />
         </div>
 
-        {/* Right 40% (5 cols): Sticky Review & Sign Panel */}
         <div
           className={cn(
             'space-y-4 lg:col-span-5 lg:block',
@@ -244,9 +306,14 @@ export default function ReviewerWorkspacePage() {
                   </TabsTrigger>
                 </TabsList>
 
-                {/* Tab Keputusan */}
                 <TabsContent value="keputusan" className="space-y-4">
-                  {/* 3-Step Sign Flow Indicator */}
+                  {!canTakeAction && (
+                    <div className="rounded-[10px] border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                      Berkas ini saat ini berstatus <strong>{submission.status}</strong> (mode baca
+                      saja pada tahap {stageLabel}).
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-3 gap-1.5 rounded-[10px] border border-slate-200 bg-slate-50 p-2 text-center text-[11px] font-bold">
                     <div className="rounded-md bg-emerald-100 px-2 py-1.5 text-emerald-800">
                       1. Telaah ✓
@@ -266,7 +333,6 @@ export default function ReviewerWorkspacePage() {
                     </div>
                   </div>
 
-                  {/* Prior Reviewer Notes */}
                   {(submission.pembinaNote || submission.bemNote) && (
                     <div className="space-y-2 rounded-[10px] border border-slate-200 bg-slate-50/70 p-3 text-xs">
                       <p className="font-bold text-slate-700">Catatan Penelaah Sebelumnya:</p>
@@ -283,16 +349,16 @@ export default function ReviewerWorkspacePage() {
                     </div>
                   )}
 
-                  {/* Decision Toggle (Strictly Approve/Sign or Request Revision — NO Final Reject per CH-02) */}
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
+                      disabled={!canTakeAction}
                       onClick={() => {
                         setDecision('APPROVE');
                         setFormError(null);
                       }}
                       className={cn(
-                        'flex flex-col items-start rounded-[10px] border p-3 text-left transition-all',
+                        'flex flex-col items-start rounded-[10px] border p-3 text-left transition-all disabled:opacity-50',
                         decision === 'APPROVE'
                           ? 'border-[#1E3A8A] bg-blue-50/70 ring-2 ring-[#1E3A8A]/15'
                           : 'border-slate-200 bg-white hover:bg-slate-50',
@@ -309,12 +375,13 @@ export default function ReviewerWorkspacePage() {
 
                     <button
                       type="button"
+                      disabled={!canTakeAction}
                       onClick={() => {
                         setDecision('REVISE');
                         setFormError(null);
                       }}
                       className={cn(
-                        'flex flex-col items-start rounded-[10px] border p-3 text-left transition-all',
+                        'flex flex-col items-start rounded-[10px] border p-3 text-left transition-all disabled:opacity-50',
                         decision === 'REVISE'
                           ? 'border-amber-500 bg-amber-50/70 ring-2 ring-amber-500/20'
                           : 'border-slate-200 bg-white hover:bg-slate-50',
@@ -328,7 +395,6 @@ export default function ReviewerWorkspacePage() {
                     </button>
                   </div>
 
-                  {/* Error Banner */}
                   {formError && (
                     <div className="flex items-start gap-2 rounded-[10px] border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">
                       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
@@ -338,7 +404,6 @@ export default function ReviewerWorkspacePage() {
 
                   {decision === 'APPROVE' ? (
                     <div className="space-y-3">
-                      {/* Digital Signature Step Box */}
                       <div
                         className={cn(
                           'rounded-[10px] border p-3.5',
@@ -362,12 +427,12 @@ export default function ReviewerWorkspacePage() {
                               </p>
                               <p className="text-[11px] text-slate-600">
                                 {hasSignedThisStage
-                                  ? 'Lembar pengesahan halaman 3 telah diperbarui.'
-                                  : 'Bubuhkan tanda tangan digital sebelum meneruskan.'}
+                                  ? 'Persetujuan stempel QR siap diterbitkan ke server.'
+                                  : 'Bubuhkan tanda tangan QR digital sebelum meneruskan.'}
                               </p>
                             </div>
                           </div>
-                          {!hasSignedThisStage && (
+                          {!hasSignedThisStage && canTakeAction && (
                             <Button
                               variant="primary"
                               size="sm"
@@ -386,10 +451,8 @@ export default function ReviewerWorkspacePage() {
                               signerTitle={user.positionTitle}
                               signedAt={signedStamp.signedAt}
                               sha256={signedStamp.sha256}
-                              darkColor="#1E3A8A"
+                              darkColor={user.qrColor === '#0F172A' ? '#0F172A' : '#1E3A8A'}
                               compact
-                              allowDownload
-                              showVerifyLink
                             />
                           </div>
                         )}
@@ -400,6 +463,7 @@ export default function ReviewerWorkspacePage() {
                         <Textarea
                           id="rev-note-opt"
                           value={notes}
+                          disabled={!canTakeAction}
                           onChange={(e) => setNotes(e.target.value)}
                           placeholder="Tambahkan catatan rekomendasi untuk tahap berikutnya..."
                           rows={2}
@@ -410,9 +474,12 @@ export default function ReviewerWorkspacePage() {
                         variant={hasSignedThisStage ? 'success' : 'primary'}
                         size="lg"
                         className="w-full"
-                        onClick={handleSubmitDecision}
+                        disabled={!canTakeAction || submitting}
+                        onClick={() => void handleSubmitDecision()}
                       >
-                        {role === 'DEKANAT' ? (
+                        {submitting ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : role === 'DEKANAT' ? (
                           <ShieldCheck className="h-4 w-4" />
                         ) : (
                           <Send className="h-4 w-4" />
@@ -429,6 +496,7 @@ export default function ReviewerWorkspacePage() {
                         <Textarea
                           id="rev-note-req"
                           value={notes}
+                          disabled={!canTakeAction}
                           onChange={(e) => {
                             setNotes(e.target.value);
                             if (formError) setFormError(null);
@@ -438,7 +506,6 @@ export default function ReviewerWorkspacePage() {
                         />
                       </div>
 
-                      {/* Return target selector for BEM and Dekanat */}
                       {(role === 'BEM' || role === 'DEKANAT') && (
                         <div className="space-y-2 rounded-[10px] border border-slate-200 bg-slate-50 p-3">
                           <p className="text-xs font-bold text-slate-700">
@@ -477,16 +544,20 @@ export default function ReviewerWorkspacePage() {
                         variant="accent"
                         size="lg"
                         className="w-full"
-                        onClick={handleSubmitDecision}
+                        disabled={!canTakeAction || submitting}
+                        onClick={() => void handleSubmitDecision()}
                       >
-                        <RotateCcw className="h-4 w-4" />
+                        {submitting ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <RotateCcw className="h-4 w-4" />
+                        )}
                         Kirim Permintaan Revisi
                       </Button>
                     </div>
                   )}
                 </TabsContent>
 
-                {/* Tab Riwayat */}
                 <TabsContent value="riwayat" className="max-h-[420px] space-y-3 overflow-y-auto">
                   {submission.timeline.map((ev) => (
                     <div key={ev.id} className="border-l-2 border-slate-200 pl-3 text-xs">
@@ -501,7 +572,6 @@ export default function ReviewerWorkspacePage() {
                   ))}
                 </TabsContent>
 
-                {/* Tab Ringkasan */}
                 <TabsContent value="detail" className="space-y-3 text-xs text-slate-600">
                   <p className="leading-relaxed">{submission.description}</p>
                   <div className="rounded-[10px] border border-slate-200 bg-slate-50 p-3">
@@ -522,7 +592,6 @@ export default function ReviewerWorkspacePage() {
         </div>
       </div>
 
-      {/* Modals */}
       <SignatureDialog
         open={sigDialogOpen}
         onOpenChange={setSigDialogOpen}

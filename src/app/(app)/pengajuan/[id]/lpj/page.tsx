@@ -11,9 +11,8 @@ import {
   Loader2,
   Send,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { useRolePreview } from '@/components/providers/role-preview-provider';
 import { FileDropzone, type UploadedFileMeta } from '@/components/shared/file-dropzone';
 import { PageHeader } from '@/components/shared/page-header';
 import { StatusBadge } from '@/components/shared/status-badge';
@@ -21,24 +20,48 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label, Textarea } from '@/components/ui/input';
-import { SAMPLE_SUBMISSIONS } from '@/lib/sample-data';
+import type { SubmissionItem } from '@/types/sipena';
 
 export default function UploadLpjSpjPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { backendConfigured, isAuthenticated } = useRolePreview();
-  const submission =
-    SAMPLE_SUBMISSIONS.find((s) => s.id === params.id) ??
-    SAMPLE_SUBMISSIONS.find((s) => s.status === 'PELAKSANAAN') ??
-    SAMPLE_SUBMISSIONS[6]!;
+  const [submission, setSubmission] = useState<SubmissionItem | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [lpjDoc, setLpjDoc] = useState<UploadedFileMeta | null>(null);
   const [spjDoc, setSpjDoc] = useState<UploadedFileMeta | null>(null);
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (!params.id) return;
+    let active = true;
+    fetch(`/api/submissions/${encodeURIComponent(params.id)}`, { cache: 'no-store' })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!active) return;
+        if (!res.ok || !data.submission) {
+          setErrorMsg(data.error ?? 'Pengajuan tidak ditemukan');
+          return;
+        }
+        setSubmission(data.submission);
+      })
+      .catch(() => {
+        if (active) setErrorMsg('Gagal memuat detail pengajuan');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [params.id]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!submission) return;
     if (!lpjDoc) {
       toast.error('Berkas LPJ Kegiatan (PDF) wajib diunggah terlebih dahulu');
       return;
@@ -48,15 +71,9 @@ export default function UploadLpjSpjPage() {
       return;
     }
 
-    if (!backendConfigured || !isAuthenticated) {
-      toast.success('LPJ & SPJ berhasil dikirim langsung ke antrean verifikasi Dekanat');
-      router.push(`/pengajuan/${submission.id}`);
-      return;
-    }
-
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/submissions/${params.id}/lpj`, {
+      const res = await fetch(`/api/submissions/${encodeURIComponent(submission.id)}/lpj`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -71,19 +88,46 @@ export default function UploadLpjSpjPage() {
           notes: notes.trim(),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         toast.error(data.error ?? 'Gagal mengirim berkas LPJ & SPJ');
         return;
       }
       toast.success('LPJ & SPJ berhasil dikirim langsung ke antrean Dekanat');
-      router.push(`/pengajuan/${params.id}`);
+      router.push(`/pengajuan/${submission.id}`);
     } catch {
       toast.error('Terjadi kesalahan jaringan saat mengirim LPJ & SPJ');
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20 text-slate-500">
+        <Loader2 className="mr-2 h-6 w-6 animate-spin text-[#1E3A8A]" />
+        <span className="text-sm font-medium">Memuat data pengajuan...</span>
+      </div>
+    );
+  }
+
+  if (!submission) {
+    return (
+      <Card className="mx-auto max-w-lg border-red-200 bg-red-50/40 text-center">
+        <CardContent className="p-8">
+          <AlertTriangle className="mx-auto h-10 w-10 text-red-600" />
+          <h1 className="mt-3 text-lg font-extrabold text-red-900">Berkas Tidak Ditemukan</h1>
+          <p className="mt-1 text-sm text-red-700">{errorMsg}</p>
+          <Button variant="outline" className="mt-5" asChild>
+            <Link href="/pengajuan">
+              <ArrowLeft className="h-4 w-4" />
+              Kembali ke Daftar Pengajuan
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -102,7 +146,6 @@ export default function UploadLpjSpjPage() {
         badge={<StatusBadge status={submission.status} compact />}
       />
 
-      {/* Info Direct to Dekanat */}
       <div className="flex items-start gap-3 rounded-[12px] border border-blue-200 bg-blue-50/70 p-4 text-xs text-slate-700">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#1E3A8A]" />
         <div>
@@ -116,7 +159,6 @@ export default function UploadLpjSpjPage() {
       </div>
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
-        {/* Deadline & Event Card */}
         <Card>
           <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4 text-xs">
             <div className="flex items-center gap-3">
@@ -137,7 +179,6 @@ export default function UploadLpjSpjPage() {
           </CardContent>
         </Card>
 
-        {/* Dual Dropzone Card (Both strictly required — fixes QA BUG-06!) */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">

@@ -6,10 +6,10 @@ import {
   CheckCheck,
   CheckCircle2,
   ClipboardCheck,
-  FolderCheck,
+  Loader2,
   RotateCcw,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/shared/empty-state';
 import { PageHeader } from '@/components/shared/page-header';
@@ -17,39 +17,72 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { SAMPLE_NOTIFICATIONS } from '@/lib/sample-data';
 import { cn } from '@/lib/utils';
+import type { NotificationItem } from '@/types/sipena';
 
-type NotifTab = 'ALL' | 'UNREAD' | 'REVISION' | 'APPROVAL';
+type NotifTab = 'ALL' | 'UNREAD' | 'WARNING' | 'ACTION';
 
 export default function NotificationsPage() {
-  const [items, setItems] = useState(SAMPLE_NOTIFICATIONS);
+  const [items, setItems] = useState<NotificationItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<NotifTab>('ALL');
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/notifications', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data?.notifications)) {
+          setItems(data.notifications);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const unreadCount = items.filter((n) => !n.isRead).length;
 
   const filtered = useMemo(() => {
     return items.filter((n) => {
       if (tab === 'UNREAD') return !n.isRead;
-      if (tab === 'REVISION') return n.type === 'REVISION' || n.type === 'REMINDER';
-      if (tab === 'APPROVAL') return n.type === 'APPROVAL' || n.type === 'REVIEW_REQUEST';
+      if (tab === 'WARNING') return n.kind === 'WARNING';
+      if (tab === 'ACTION') return n.kind === 'ACTION' || n.kind === 'SUCCESS';
       return true;
     });
   }, [items, tab]);
 
-  const markRead = (id: string) => {
+  const markRead = async (id: string) => {
     setItems((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+    await fetch('/api/notifications', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    }).catch(() => undefined);
   };
 
-  const markAllRead = () => {
+  const markAllRead = async () => {
+    const res = await fetch('/api/notifications', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ all: true }),
+    });
+    if (!res.ok) {
+      toast.error('Gagal memperbarui status notifikasi');
+      return;
+    }
     setItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
-    toast.success('Semua notifikasi ditandai sudah dibaca (pratinjau UI)');
+    toast.success('Semua notifikasi ditandai sudah dibaca');
   };
 
-  const getIcon = (type: string) => {
-    if (type === 'APPROVAL') return <CheckCircle2 className="h-5 w-5 text-emerald-600" />;
-    if (type === 'REVISION') return <RotateCcw className="h-5 w-5 text-amber-600" />;
-    if (type === 'LPJ_SPJ') return <FolderCheck className="h-5 w-5 text-violet-600" />;
+  const getIcon = (kind: NotificationItem['kind']) => {
+    if (kind === 'SUCCESS') return <CheckCircle2 className="h-5 w-5 text-emerald-600" />;
+    if (kind === 'WARNING') return <RotateCcw className="h-5 w-5 text-amber-600" />;
     return <ClipboardCheck className="h-5 w-5 text-[#1E3A8A]" />;
   };
 
@@ -57,10 +90,14 @@ export default function NotificationsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Pusat Notifikasi"
-        description="Pemberitahuan perpindahan tahap pengajuan, permintaan revisi, pengesahan TTD, dan tenggat LPJ/SPJ."
+        description="Pemberitahuan perpindahan tahap pengajuan, permintaan revisi, pengesahan TTD QR, dan tenggat LPJ/SPJ."
         badge={<Badge variant="primary">{unreadCount} Belum Dibaca</Badge>}
         actions={
-          <Button variant="outline" onClick={markAllRead} disabled={unreadCount === 0}>
+          <Button
+            variant="outline"
+            onClick={() => void markAllRead()}
+            disabled={unreadCount === 0}
+          >
             <CheckCheck className="h-4 w-4" />
             Tandai Semua Dibaca
           </Button>
@@ -71,12 +108,17 @@ export default function NotificationsPage() {
         <TabsList>
           <TabsTrigger value="ALL">Semua ({items.length})</TabsTrigger>
           <TabsTrigger value="UNREAD">Belum Dibaca ({unreadCount})</TabsTrigger>
-          <TabsTrigger value="REVISION">Revisi &amp; Tenggat</TabsTrigger>
-          <TabsTrigger value="APPROVAL">Persetujuan &amp; Telaah</TabsTrigger>
+          <TabsTrigger value="WARNING">Revisi &amp; Peringatan</TabsTrigger>
+          <TabsTrigger value="ACTION">Persetujuan &amp; Telaah</TabsTrigger>
         </TabsList>
       </Tabs>
 
-      {filtered.length === 0 ? (
+      {loading ? (
+        <div className="flex items-center justify-center py-14 text-slate-500">
+          <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#1E3A8A]" />
+          <span className="text-sm font-medium">Memuat notifikasi...</span>
+        </div>
+      ) : filtered.length === 0 ? (
         <EmptyState
           title="Tidak ada notifikasi pada filter ini"
           description="Semua pemberitahuan penting pada kategori ini sudah Anda baca."
@@ -94,12 +136,12 @@ export default function NotificationsPage() {
               <CardContent className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center">
                 <div className="flex items-start gap-3.5">
                   <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-slate-200">
-                    {getIcon(n.type)}
+                    {getIcon(n.kind)}
                   </div>
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                        {n.group} · {n.time}
+                        {n.time}
                       </span>
                       {!n.isRead && (
                         <Badge variant="primary" className="text-[10px]">
@@ -114,12 +156,17 @@ export default function NotificationsPage() {
 
                 <div className="flex shrink-0 items-center gap-2">
                   {!n.isRead && (
-                    <Button variant="ghost" size="sm" onClick={() => markRead(n.id)}>
+                    <Button variant="ghost" size="sm" onClick={() => void markRead(n.id)}>
                       <Bell className="h-3.5 w-3.5" />
                       Dibaca
                     </Button>
                   )}
-                  <Button variant="outline" size="sm" asChild onClick={() => markRead(n.id)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    asChild
+                    onClick={() => void markRead(n.id)}
+                  >
                     <Link href={n.href}>Buka Berkas →</Link>
                   </Button>
                 </div>
