@@ -5,13 +5,12 @@ import {
   ChevronRight,
   Download,
   Maximize2,
-  QrCode,
-  ShieldCheck,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { QrSignatureStamp } from '@/components/shared/qr-signature-stamp';
 import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/input';
 import { previewToastMessage } from '@/lib/utils';
@@ -29,7 +28,14 @@ export function PdfPreviewPane({
   organizationName: string;
   code: string;
   versions?: Array<{ id: string; label: string }>;
-  signatures?: Array<{ stage: string; signerName: string; signerTitle: string; signedAt: string }>;
+  signatures?: Array<{
+    id?: string;
+    stage: string;
+    signerName: string;
+    signerTitle: string;
+    signedAt: string;
+    sha256?: string;
+  }>;
 }) {
   const [page, setPage] = useState(1);
   const [zoom, setZoom] = useState(100);
@@ -195,38 +201,34 @@ export function PdfPreviewPane({
           )}
 
           {page === 3 && (
-            <div className="space-y-5">
+            <div className="space-y-4">
               <div className="border-b-2 border-[#1E3A8A] pb-3">
                 <p className="text-base font-extrabold text-[#1E3A8A]">LEMBAR PENGESAHAN DIGITAL</p>
                 <p className="text-xs text-slate-500">
-                  Fakultas Ilmu Komputer — Universitas Sriwijaya (SiPENA)
+                  Fakultas Ilmu Komputer — Universitas Sriwijaya (Stempel TTD QR Terverifikasi)
                 </p>
               </div>
               <div className="space-y-3">
-                {(signatures ?? []).map((sig) => (
-                  <div
-                    key={sig.stage}
-                    className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5"
-                  >
-                    <div>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase text-[#1E3A8A]">
-                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                        {sig.stage}
-                      </span>
-                      <p className="mt-2 font-serif text-lg italic text-slate-800">
-                        {sig.signerName.split(',')[0]}
-                      </p>
-                      <p className="mt-1 text-xs font-bold text-slate-900">{sig.signerName}</p>
-                      <p className="text-[11px] text-slate-500">{sig.signerTitle}</p>
-                      <p className="mt-1 text-[10px] text-slate-400">Disahkan: {sig.signedAt}</p>
-                    </div>
-                    <div className="flex flex-col items-center rounded-md border border-slate-200 bg-white p-2 text-slate-700">
-                      <QrCode className="h-14 w-14" />
-                      <span className="mt-1 text-[9px] text-slate-500">Scan Verifikasi</span>
-                    </div>
-                  </div>
+                {(signatures ?? []).map((sig, idx) => (
+                  <QrSignatureStamp
+                    key={`${sig.stage}-${idx}`}
+                    signatureId={sig.id ?? '33333333-3333-4333-8333-333333333333'}
+                    stageLabel={
+                      sig.stage === 'DEKANAT_PROPOSAL' ? 'Dekanat (Final)' : sig.stage
+                    }
+                    signerName={sig.signerName}
+                    signerTitle={sig.signerTitle}
+                    signedAt={sig.signedAt}
+                    sha256={sig.sha256}
+                    compact
+                    showVerifyLink
+                  />
                 ))}
               </div>
+              <p className="pt-2 text-center text-[10px] text-slate-400">
+                Pindai QR di atas menggunakan kamera ponsel untuk memeriksa keaslian dokumen pada
+                portal verifikasi SiPENA.
+              </p>
             </div>
           )}
         </div>

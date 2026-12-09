@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 import { useRolePreview } from '@/components/providers/role-preview-provider';
 import { ConcurrencyDialog } from '@/components/shared/dialogs';
 import { PdfPreviewPane } from '@/components/shared/pdf-preview-pane';
+import { QrSignatureStamp } from '@/components/shared/qr-signature-stamp';
 import { SlotStatusBadge, StatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -40,7 +41,12 @@ export default function ReviewerWorkspacePage() {
     SAMPLE_SUBMISSIONS.find((s) => s.id === params.id) ?? SAMPLE_SUBMISSIONS[4]!;
 
   const [decision, setDecision] = useState<'APPROVE' | 'REVISE'>('APPROVE');
-  const [hasSignedThisStage, setHasSignedThisStage] = useState(false);
+  const [signedStamp, setSignedStamp] = useState<{
+    id: string;
+    signedAt: string;
+    sha256: string;
+  } | null>(null);
+  const hasSignedThisStage = Boolean(signedStamp);
   const [notes, setNotes] = useState('');
   const [returnTo, setReturnTo] = useState<'SAME_STAGE' | 'PEMBINA'>('SAME_STAGE');
   const [formError, setFormError] = useState<string | null>(null);
@@ -91,14 +97,16 @@ export default function ReviewerWorkspacePage() {
     router.push('/telaah');
   };
 
-  const previewSignatures = hasSignedThisStage
+  const previewSignatures = signedStamp
     ? [
         ...submission.signatures,
         {
+          id: signedStamp.id,
           stage: role === 'DEKANAT' ? 'DEKANAT_PROPOSAL' : role,
           signerName: user.name,
           signerTitle: user.positionTitle,
-          signedAt: 'Baru saja (Pratinjau)',
+          signedAt: signedStamp.signedAt,
+          sha256: signedStamp.sha256,
         },
       ]
     : submission.signatures;
@@ -341,10 +349,26 @@ export default function ReviewerWorkspacePage() {
                               size="sm"
                               onClick={() => setSigDialogOpen(true)}
                             >
-                              Tanda Tangani
+                              Tanda Tangani QR
                             </Button>
                           )}
                         </div>
+                        {signedStamp && (
+                          <div className="mt-3 border-t border-emerald-200/80 pt-3">
+                            <QrSignatureStamp
+                              signatureId={signedStamp.id}
+                              stageLabel={stageLabel}
+                              signerName={user.name}
+                              signerTitle={user.positionTitle}
+                              signedAt={signedStamp.signedAt}
+                              sha256={signedStamp.sha256}
+                              darkColor="#1E3A8A"
+                              compact
+                              allowDownload
+                              showVerifyLink
+                            />
+                          </div>
+                        )}
                       </div>
 
                       <div className="space-y-1.5">
@@ -481,8 +505,8 @@ export default function ReviewerWorkspacePage() {
         submission={submission}
         signer={user}
         stageLabel={stageLabel}
-        onSigned={() => {
-          setHasSignedThisStage(true);
+        onSigned={(generated) => {
+          setSignedStamp(generated);
           setFormError(null);
         }}
       />

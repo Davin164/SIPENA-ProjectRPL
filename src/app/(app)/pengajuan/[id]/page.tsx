@@ -6,10 +6,8 @@ import {
   ArrowLeft,
   Building2,
   CalendarDays,
-  CheckCircle2,
   Clock,
   Download,
-  ExternalLink,
   FileText,
   FolderUp,
   Globe,
@@ -25,6 +23,7 @@ import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/shared/dialogs';
 import { HashText } from '@/components/shared/hash-text';
 import { PdfPreviewPane } from '@/components/shared/pdf-preview-pane';
+import { QrSignatureStamp } from '@/components/shared/qr-signature-stamp';
 import { StageStepper } from '@/components/shared/stage-stepper';
 import { SlotStatusBadge, StatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
@@ -438,37 +437,31 @@ export default function SubmissionDetailPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                  Rantai Tanda Tangan Digital
+                  Rantai Stempel TTD QR Digital
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 {submission.signatures.length === 0 ? (
                   <p className="text-xs text-slate-500">
-                    Belum ada tanda tangan digital yang dibubuhkan pada pengajuan ini.
+                    Belum ada tanda tangan QR digital yang dibubuhkan pada pengajuan ini.
                   </p>
                 ) : (
                   submission.signatures.map((sig) => (
-                    <div
+                    <QrSignatureStamp
                       key={sig.id}
-                      className="rounded-[10px] border border-emerald-200 bg-emerald-50/40 p-3.5 text-xs"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-extrabold text-emerald-800">{sig.stage}</span>
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                      </div>
-                      <p className="mt-1 font-bold text-slate-900">{sig.signerName}</p>
-                      <p className="text-slate-500">{sig.signerTitle}</p>
-                      <p className="mt-1 text-[11px] text-slate-400">{sig.signedAt}</p>
-                      <div className="mt-2 flex items-center justify-between gap-2">
-                        <HashText value={sig.sha256} />
-                        <Link
-                          href={`/verify/${sig.id}`}
-                          className="inline-flex items-center gap-1 font-bold text-[#1E3A8A] hover:underline"
-                        >
-                          Verify <ExternalLink className="h-3 w-3" />
-                        </Link>
-                      </div>
-                    </div>
+                      signatureId={sig.id}
+                      stageLabel={
+                        sig.stage === 'DEKANAT_PROPOSAL' ? 'Dekanat (Final)' : sig.stage
+                      }
+                      signerName={sig.signerName}
+                      signerTitle={sig.signerTitle}
+                      signedAt={sig.signedAt}
+                      sha256={sig.sha256}
+                      darkColor="#1E3A8A"
+                      compact
+                      allowDownload
+                      showVerifyLink
+                    />
                   ))
                 )}
               </CardContent>
