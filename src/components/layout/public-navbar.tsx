@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 const NAV_LINKS = [
   { href: '/', label: 'Beranda' },
   { href: '/agenda', label: 'Agenda Event' },
+  { href: '/poster', label: 'Poster Event' },
   { href: '/verifikasi', label: 'Verifikasi Dokumen' },
 ];
 

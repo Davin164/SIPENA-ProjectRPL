@@ -26,6 +26,9 @@ export function PublicFooter() {
           <Link href="/agenda" className="hover:text-[#1E3A8A]">
             Agenda Event
           </Link>
+          <Link href="/poster" className="hover:text-[#1E3A8A]">
+            Poster Event
+          </Link>
           <Link href="/verifikasi" className="hover:text-[#1E3A8A]">
             Verifikasi Dokumen
           </Link>
