@@ -174,12 +174,11 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <p className="mt-5 text-center text-sm text-slate-600">
-            Organisasi Anda belum terdaftar?{' '}
-            <Link href="/register" className="font-bold text-[#1E3A8A] hover:underline">
-              Daftar Akun ORMAWA
-            </Link>
-          </p>
+          <div className="mt-5 rounded-[10px] border border-slate-200 bg-slate-50 px-3.5 py-3 text-center text-xs leading-relaxed text-slate-600">
+            <strong className="text-slate-800">Akses Internal Tertutup</strong> — Akun pengurus
+            ORMAWA/UKM (maks. <strong>5 akun per organisasi/periode</strong>) dibuat dan dirotasi
+            setiap tahun oleh <strong>Superadmin Kampus (Dekanat Fasilkom Unsri)</strong>.
+          </div>
         </CardContent>
       </Card>
 
