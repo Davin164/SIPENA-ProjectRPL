@@ -1,7 +1,7 @@
 'use client';
 
-import { CalendarRange, CheckCircle2, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { CalendarRange, CheckCircle2, Loader2, Plus } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/shared/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -21,56 +21,54 @@ import { SYSTEM_MESSAGES } from '@/lib/status';
 interface PeriodItem {
   id: string;
   name: string;
-  academicYear: string;
   startDate: string;
   endDate: string;
-  isOpen: boolean;
-  submissionsCount: number;
+  isActive: boolean;
+  _count?: { submissions: number };
 }
 
-const INITIAL_PERIODS: PeriodItem[] = [
-  {
-    id: 'per-1',
-    name: 'Periode Pengajuan Semester Ganjil 2026/2027',
-    academicYear: '2026/2027',
-    startDate: '2026-08-01',
-    endDate: '2026-12-31',
-    isOpen: true,
-    submissionsCount: 38,
-  },
-  {
-    id: 'per-2',
-    name: 'Periode Pengajuan Semester Genap 2026/2027',
-    academicYear: '2026/2027',
-    startDate: '2027-01-10',
-    endDate: '2027-06-30',
-    isOpen: true,
-    submissionsCount: 9,
-  },
-  {
-    id: 'per-3',
-    name: 'Periode Pengajuan Akhir Tahun 2025/2026 (Arsip)',
-    academicYear: '2025/2026',
-    startDate: '2026-01-05',
-    endDate: '2026-06-30',
-    isOpen: false,
-    submissionsCount: 52,
-  },
-];
-
 export default function DekanatPeriodsPage() {
-  const [periods, setPeriods] = useState<PeriodItem[]>(INITIAL_PERIODS);
+  const [periods, setPeriods] = useState<PeriodItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [name, setName] = useState('');
   const [startDate, setStartDate] = useState('2027-08-01');
   const [endDate, setEndDate] = useState('2027-12-31');
 
-  const handleToggle = (id: string) => {
-    setPeriods((prev) => prev.map((p) => (p.id === id ? { ...p, isOpen: !p.isOpen } : p)));
+  const loadPeriods = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/periods', { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(data.periods)) {
+        setPeriods(data.periods);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPeriods();
+  }, [loadPeriods]);
+
+  const handleToggle = async (period: PeriodItem) => {
+    const nextActive = !period.isActive;
+    const res = await fetch('/api/admin/periods', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: period.id, isActive: nextActive }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast.error(data.error ?? 'Gagal mengubah status periode');
+      return;
+    }
+    await loadPeriods();
     toast.success('Status buka/tutup periode diperbarui');
   };
 
-  const handleAdd = (e: React.FormEvent) => {
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
       toast.error(SYSTEM_MESSAGES.REQUIRED_FIELD);
@@ -80,21 +78,30 @@ export default function DekanatPeriodsPage() {
       toast.error('Tanggal berakhir harus setelah tanggal mulai');
       return;
     }
-    setPeriods((prev) => [
-      {
-        id: `per-${Date.now()}`,
-        name,
-        academicYear: '2027/2028',
-        startDate,
-        endDate,
-        isOpen: true,
-        submissionsCount: 0,
-      },
-      ...prev,
-    ]);
-    setName('');
-    setAddOpen(false);
-    toast.success('Periode pengajuan baru berhasil ditambahkan');
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/periods', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name.trim(),
+          startDate,
+          endDate,
+          isActive: true,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error ?? 'Gagal menambahkan periode baru');
+        return;
+      }
+      await loadPeriods();
+      setName('');
+      setAddOpen(false);
+      toast.success('Periode pengajuan baru berhasil ditambahkan');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -110,40 +117,50 @@ export default function DekanatPeriodsPage() {
         }
       />
 
-      <div className="space-y-3">
-        {periods.map((p) => (
-          <Card key={p.id} className={p.isOpen ? 'border-emerald-200/80' : undefined}>
-            <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={p.isOpen ? 'success' : 'default'}>
-                    {p.isOpen ? (
-                      <>
-                        <CheckCircle2 className="h-3 w-3" /> Dibuka
-                      </>
-                    ) : (
-                      'Ditutup'
-                    )}
-                  </Badge>
-                  <Badge variant="outline">TA {p.academicYear}</Badge>
+      {loading ? (
+        <div className="flex items-center justify-center py-14 text-slate-500">
+          <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#1E3A8A]" />
+          <span className="text-sm font-medium">Memuat daftar periode...</span>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {periods.map((p) => (
+            <Card key={p.id} className={p.isActive ? 'border-emerald-200/80' : undefined}>
+              <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={p.isActive ? 'success' : 'default'}>
+                      {p.isActive ? (
+                        <>
+                          <CheckCircle2 className="h-3 w-3" /> Dibuka (Aktif)
+                        </>
+                      ) : (
+                        'Ditutup'
+                      )}
+                    </Badge>
+                  </div>
+                  <h2 className="text-base font-extrabold text-slate-900">{p.name}</h2>
+                  <p className="text-xs text-slate-500">
+                    Rentang:{' '}
+                    <strong className="font-mono text-slate-700">
+                      {p.startDate.slice(0, 10)}
+                    </strong>{' '}
+                    s/d{' '}
+                    <strong className="font-mono text-slate-700">{p.endDate.slice(0, 10)}</strong> ·{' '}
+                    {p._count?.submissions ?? 0} pengajuan tercatat
+                  </p>
                 </div>
-                <h2 className="text-base font-extrabold text-slate-900">{p.name}</h2>
-                <p className="text-xs text-slate-500">
-                  Rentang: <strong className="font-mono text-slate-700">{p.startDate}</strong> s/d{' '}
-                  <strong className="font-mono text-slate-700">{p.endDate}</strong> ·{' '}
-                  {p.submissionsCount} pengajuan tercatat
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-semibold text-slate-600">
-                  {p.isOpen ? 'Buka Pengajuan' : 'Tertutup'}
-                </span>
-                <Switch checked={p.isOpen} onCheckedChange={() => handleToggle(p.id)} />
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-semibold text-slate-600">
+                    {p.isActive ? 'Periode Aktif' : 'Tertutup'}
+                  </span>
+                  <Switch checked={p.isActive} onCheckedChange={() => void handleToggle(p)} />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent>
@@ -153,7 +170,7 @@ export default function DekanatPeriodsPage() {
               Tambah Periode Pengajuan Baru
             </DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleAdd} className="space-y-3.5">
+          <form onSubmit={(e) => void handleAdd(e)} className="space-y-3.5">
             <div className="space-y-1">
               <Label required>Nama Periode</Label>
               <Input
@@ -184,7 +201,8 @@ export default function DekanatPeriodsPage() {
               <Button variant="outline" type="button" onClick={() => setAddOpen(false)}>
                 Batal
               </Button>
-              <Button variant="primary" type="submit">
+              <Button variant="primary" type="submit" disabled={saving}>
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                 Simpan Periode
               </Button>
             </DialogFooter>

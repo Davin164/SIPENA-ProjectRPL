@@ -1,9 +1,8 @@
 'use client';
 
-import { LockKeyhole, Plus, RefreshCw, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { KeyRound, Loader2, LockKeyhole, Plus, RefreshCw, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { useRolePreview } from '@/components/providers/role-preview-provider';
 import { PageHeader } from '@/components/shared/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,87 +17,53 @@ import {
 } from '@/components/ui/dialog';
 import { Input, Label, SelectField } from '@/components/ui/input';
 import { Switch } from '@/components/ui/toggle-controls';
-import { SAMPLE_ORGANIZATIONS, SAMPLE_ROLE_USERS, type SampleUser } from '@/lib/sample-data';
 import { ROLE_LABELS, SYSTEM_MESSAGES, type UserRole } from '@/lib/status';
 import { cn } from '@/lib/utils';
+import type { UserProfile } from '@/types/sipena';
 
 const MAX_ACCOUNTS_PER_ORMAWA = 5;
 
-const INITIAL_USERS: SampleUser[] = [
-  SAMPLE_ROLE_USERS.DEKANAT,
-  SAMPLE_ROLE_USERS.PEMBINA,
-  SAMPLE_ROLE_USERS.BEM,
-  SAMPLE_ROLE_USERS.ORMAWA,
-  {
-    id: 'usr-ormawa-himsi-2',
-    name: 'Allysa Aqilah Putri',
-    email: 'sekretaris.himsi@fasilkom.unsri.ac.id',
-    role: 'ORMAWA',
-    organizationName: 'Himpunan Mahasiswa Sistem Informasi (HIMSI)',
-    organizationShort: 'HIMSI',
-    positionTitle: 'Sekretaris Umum HIMSI (2026/2027)',
-    phone: '0812-7890-2211',
-    hasSignatureSpecimen: false,
-    isActive: true,
-  },
-  {
-    id: 'usr-ormawa-himsi-3',
-    name: 'Elda Mutiara',
-    email: 'bendahara.himsi@fasilkom.unsri.ac.id',
-    role: 'ORMAWA',
-    organizationName: 'Himpunan Mahasiswa Sistem Informasi (HIMSI)',
-    organizationShort: 'HIMSI',
-    positionTitle: 'Bendahara Umum HIMSI (2026/2027)',
-    phone: '0813-6620-9044',
-    hasSignatureSpecimen: false,
-    isActive: true,
-  },
-  {
-    id: 'usr-ormawa-2',
-    name: 'Muhammad Ihsan Hanif',
-    email: 'hmif@fasilkom.unsri.ac.id',
-    role: 'ORMAWA',
-    organizationName: 'Himpunan Mahasiswa Informatika (HMIF)',
-    organizationShort: 'HMIF',
-    positionTitle: 'Ketua Umum HMIF (2026/2027)',
-    phone: '0821-7710-3321',
-    hasSignatureSpecimen: false,
-    isActive: true,
-  },
-];
+function generateStrongPassword(length = 14): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+  const arr = new Uint32Array(length);
+  crypto.getRandomValues(arr);
+  return Array.from(arr, (n) => chars[n % chars.length]).join('');
+}
 
 export default function MasterUsersPage() {
-  const { backendConfigured, isAuthenticated } = useRolePreview();
-  const [users, setUsers] = useState<SampleUser[]>(INITIAL_USERS);
-  const [orgs, setOrgs] = useState<Array<{ id: string; name: string; shortName: string }>>(
-    SAMPLE_ORGANIZATIONS.filter((o) => o.status === 'ACTIVE').map((o) => ({
-      id: o.id,
-      name: o.name,
-      shortName: o.shortName,
-    })),
-  );
+  const [users, setUsers] = useState<UserProfile[]>([]);
+  const [orgs, setOrgs] = useState<Array<{ id: string; name: string; shortName: string }>>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [roleFilter, setRoleFilter] = useState<'ALL' | UserRole>('ALL');
   const [addOpen, setAddOpen] = useState(false);
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('[SET-STRONG-PRIVATE-SEED-PASSWORD]');
+  const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('ORMAWA');
-  const [orgShort, setOrgShort] = useState('HIMSI');
+  const [orgShort, setOrgShort] = useState('');
   const [title, setTitle] = useState('');
 
-  useEffect(() => {
-    if (!backendConfigured || !isAuthenticated) return;
-    fetch('/api/admin/users')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (Array.isArray(data?.users)) setUsers(data.users);
-        if (Array.isArray(data?.organizations) && data.organizations.length > 0) {
+  const loadUsers = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/users', { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        if (Array.isArray(data.users)) setUsers(data.users);
+        if (Array.isArray(data.organizations) && data.organizations.length > 0) {
           setOrgs(data.organizations);
-          setOrgShort(data.organizations[0].shortName);
+          setOrgShort((prev) => prev || data.organizations[0].shortName);
         }
-      })
-      .catch(() => undefined);
-  }, [backendConfigured, isAuthenticated]);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadUsers();
+  }, [loadUsers]);
 
   const filtered = users.filter((u) => roleFilter === 'ALL' || u.role === roleFilter);
 
@@ -112,62 +77,58 @@ export default function MasterUsersPage() {
     activeCount: countActiveByOrg(o.shortName),
   }));
 
-  const handleToggle = async (id: string) => {
-    const target = users.find((u) => u.id === id);
-    if (!target) return;
+  const handleToggle = async (target: UserProfile) => {
     const nextActive = !target.isActive;
-    if (
-      nextActive &&
-      target.role === 'ORMAWA' &&
-      target.organizationShort &&
-      countActiveByOrg(target.organizationShort) >= MAX_ACCOUNTS_PER_ORMAWA
-    ) {
-      toast.error(
-        `Kuota maksimal ${MAX_ACCOUNTS_PER_ORMAWA} akun aktif untuk ${target.organizationShort} sudah penuh. Nonaktifkan akun pengurus lain terlebih dahulu.`,
-      );
+    const res = await fetch('/api/admin/users', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: target.id, isActive: nextActive }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast.error(data.error ?? 'Gagal memperbarui status pengguna');
       return;
     }
-
-    if (backendConfigured && isAuthenticated) {
-      const res = await fetch('/api/admin/users', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, isActive: nextActive }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error ?? 'Gagal memperbarui status pengguna');
-        return;
-      }
-    }
-
-    setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, isActive: nextActive } : u)));
+    setUsers((prev) => prev.map((u) => (u.id === target.id ? { ...u, isActive: nextActive } : u)));
     toast.success('Status aktif pengguna berhasil diperbarui');
+  };
+
+  const handleDeleteUser = async (target: UserProfile) => {
+    const res = await fetch(`/api/admin/users?id=${encodeURIComponent(target.id)}`, {
+      method: 'DELETE',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast.error(data.error ?? SYSTEM_MESSAGES.MASTER_IN_USE);
+      return;
+    }
+    setUsers((prev) => prev.filter((u) => u.id !== target.id));
+    toast.success(`Akun ${target.email} berhasil dihapus`);
   };
 
   const handleAddUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !email.trim()) {
-      toast.error(SYSTEM_MESSAGES.REQUIRED_FIELD);
+    if (!name.trim() || !email.trim() || password.length < 8) {
+      toast.error('Nama, email, dan kata sandi (min. 8 karakter) wajib diisi');
       return;
     }
 
     if (role === 'ORMAWA' && selectedOrgActiveCount >= MAX_ACCOUNTS_PER_ORMAWA) {
       toast.error(
-        `Kuota maksimal ${MAX_ACCOUNTS_PER_ORMAWA} akun aktif untuk ${orgShort} pada periode ini sudah penuh. Nonaktifkan akun pengurus periode sebelumnya terlebih dahulu.`,
+        `Kuota maksimal ${MAX_ACCOUNTS_PER_ORMAWA} akun aktif untuk ${orgShort} sudah penuh. Nonaktifkan akun pengurus sebelumnya terlebih dahulu.`,
       );
       return;
     }
 
     const matchedOrg = orgs.find((o) => o.shortName === orgShort);
-
-    if (backendConfigured && isAuthenticated) {
+    setSaving(true);
+    try {
       const res = await fetch('/api/admin/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: name.trim(),
-          email: email.trim(),
+          email: email.trim().toLowerCase(),
           password,
           role,
           organizationId: role === 'ORMAWA' ? matchedOrg?.id : null,
@@ -176,41 +137,25 @@ export default function MasterUsersPage() {
             (role === 'ORMAWA' ? `Pengurus Inti ${orgShort} (2026/2027)` : ROLE_LABELS[role].name),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         toast.error(data.error ?? 'Gagal membuat akun pengguna');
         return;
       }
       if (data.user) setUsers((prev) => [data.user, ...prev]);
-    } else {
-      setUsers((prev) => [
-        ...prev,
-        {
-          id: `usr-${Date.now()}`,
-          name: name.trim(),
-          email: email.trim(),
-          role,
-          organizationName: role === 'ORMAWA' ? matchedOrg?.name : undefined,
-          organizationShort: role === 'ORMAWA' ? orgShort : undefined,
-          positionTitle:
-            title.trim() ||
-            (role === 'ORMAWA' ? `Pengurus Inti ${orgShort} (2026/2027)` : ROLE_LABELS[role].name),
-          phone: '0812-0000-0000',
-          hasSignatureSpecimen: role !== 'ORMAWA',
-          isActive: true,
-        },
-      ]);
+      setName('');
+      setEmail('');
+      setPassword('');
+      setTitle('');
+      setAddOpen(false);
+      toast.success(
+        role === 'ORMAWA'
+          ? `Akun pengurus ${orgShort} berhasil diterbitkan oleh Superadmin Kampus`
+          : 'Akun pengguna baru berhasil diterbitkan',
+      );
+    } finally {
+      setSaving(false);
     }
-
-    setName('');
-    setEmail('');
-    setTitle('');
-    setAddOpen(false);
-    toast.success(
-      role === 'ORMAWA'
-        ? `Akun pengurus ${orgShort} berhasil diterbitkan oleh Superadmin Kampus`
-        : 'Akun pengguna baru berhasil diterbitkan',
-    );
   };
 
   return (
@@ -219,7 +164,13 @@ export default function MasterUsersPage() {
         title="Master Pengguna &amp; Peran (Superadmin Kampus)"
         description="Registrasi publik ditutup. Seluruh akun pengurus ORMAWA/UKM (maks. 5 akun per organisasi/periode), Dosen Pembina, BEM, dan Dekanat dikelola serta dirotasi tiap tahun oleh Superadmin Kampus."
         actions={
-          <Button variant="primary" onClick={() => setAddOpen(true)}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setPassword(generateStrongPassword());
+              setAddOpen(true);
+            }}
+          >
             <Plus className="h-4 w-4" />
             Tambah Akun Pengguna
           </Button>
@@ -279,71 +230,78 @@ export default function MasterUsersPage() {
         ))}
       </div>
 
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-5 py-3.5">Nama &amp; Email</th>
-                <th className="px-4 py-3.5">Peran</th>
-                <th className="px-4 py-3.5">Jabatan / Organisasi</th>
-                <th className="px-4 py-3.5">TTD QR</th>
-                <th className="px-4 py-3.5">Status Aktif</th>
-                <th className="px-5 py-3.5 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filtered.map((u) => (
-                <tr key={u.id} className="hover:bg-slate-50/70">
-                  <td className="px-5 py-4">
-                    <p className="font-bold text-slate-900">{u.name}</p>
-                    <p className="text-xs text-slate-500">{u.email}</p>
-                  </td>
-                  <td className="px-4 py-4">
-                    <span
-                      className={cn(
-                        'inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold',
-                        ROLE_LABELS[u.role].badgeClass,
-                      )}
-                    >
-                      {ROLE_LABELS[u.role].name}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4 text-xs text-slate-600">
-                    <p className="font-semibold text-slate-800">{u.positionTitle}</p>
-                    {u.organizationShort && <p>{u.organizationName}</p>}
-                  </td>
-                  <td className="px-4 py-4">
-                    {u.role === 'ORMAWA' ? (
-                      <span className="text-xs text-slate-400">Tidak wajib</span>
-                    ) : u.hasSignatureSpecimen ? (
-                      <Badge variant="success">
-                        <ShieldCheck className="h-3 w-3" /> QR Aktif
-                      </Badge>
-                    ) : (
-                      <Badge variant="warning">Belum diatur</Badge>
-                    )}
-                  </td>
-                  <td className="px-4 py-4">
-                    <Switch checked={u.isActive} onCheckedChange={() => handleToggle(u.id)} />
-                  </td>
-                  <td className="px-5 py-4 text-right">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                      onClick={() => toast.error(SYSTEM_MESSAGES.MASTER_IN_USE)}
-                      title="Hapus pengguna"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {loading ? (
+        <div className="flex items-center justify-center py-14 text-slate-500">
+          <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#1E3A8A]" />
+          <span className="text-sm font-medium">Memuat daftar pengguna...</span>
         </div>
-      </Card>
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-5 py-3.5">Nama &amp; Email</th>
+                  <th className="px-4 py-3.5">Peran</th>
+                  <th className="px-4 py-3.5">Jabatan / Organisasi</th>
+                  <th className="px-4 py-3.5">TTD QR</th>
+                  <th className="px-4 py-3.5">Status Aktif</th>
+                  <th className="px-5 py-3.5 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filtered.map((u) => (
+                  <tr key={u.id} className="hover:bg-slate-50/70">
+                    <td className="px-5 py-4">
+                      <p className="font-bold text-slate-900">{u.name}</p>
+                      <p className="text-xs text-slate-500">{u.email}</p>
+                    </td>
+                    <td className="px-4 py-4">
+                      <span
+                        className={cn(
+                          'inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold',
+                          ROLE_LABELS[u.role].badgeClass,
+                        )}
+                      >
+                        {ROLE_LABELS[u.role].name}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4 text-xs text-slate-600">
+                      <p className="font-semibold text-slate-800">{u.positionTitle}</p>
+                      {u.organizationShort && <p>{u.organizationName}</p>}
+                    </td>
+                    <td className="px-4 py-4">
+                      {u.role === 'ORMAWA' ? (
+                        <span className="text-xs text-slate-400">Tidak wajib</span>
+                      ) : u.hasSignatureSpecimen ? (
+                        <Badge variant="success">
+                          <ShieldCheck className="h-3 w-3" /> QR Aktif
+                        </Badge>
+                      ) : (
+                        <Badge variant="warning">Belum diatur</Badge>
+                      )}
+                    </td>
+                    <td className="px-4 py-4">
+                      <Switch checked={u.isActive} onCheckedChange={() => void handleToggle(u)} />
+                    </td>
+                    <td className="px-5 py-4 text-right">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                        onClick={() => void handleDeleteUser(u)}
+                        title="Hapus pengguna (ditolak bila masih memiliki riwayat berkas/TTD)"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent>
@@ -364,6 +322,7 @@ export default function MasterUsersPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Contoh: Ketua Umum / Dosen Pembina"
+                required
               />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -374,15 +333,28 @@ export default function MasterUsersPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="nama@fasilkom.unsri.ac.id"
+                  required
                 />
               </div>
               <div className="space-y-1">
-                <Label required>Kata Sandi Awal</Label>
+                <div className="flex items-center justify-between">
+                  <Label required>Kata Sandi Awal</Label>
+                  <button
+                    type="button"
+                    onClick={() => setPassword(generateStrongPassword())}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1E3A8A] hover:underline"
+                  >
+                    <KeyRound className="h-3 w-3" />
+                    Acak
+                  </button>
+                </div>
                 <Input
                   type="text"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimal 8 karakter"
+                  className="font-mono text-xs"
+                  required
                 />
               </div>
             </div>
@@ -411,7 +383,7 @@ export default function MasterUsersPage() {
                 <div className="space-y-1">
                   <Label required>Organisasi / UKM</Label>
                   <SelectField value={orgShort} onChange={(e) => setOrgShort(e.target.value)}>
-                    {SAMPLE_ORGANIZATIONS.map((org) => (
+                    {orgs.map((org) => (
                       <option key={org.id} value={org.shortName}>
                         {org.shortName} — {org.name}
                       </option>
@@ -441,7 +413,8 @@ export default function MasterUsersPage() {
               <Button variant="outline" type="button" onClick={() => setAddOpen(false)}>
                 Batal
               </Button>
-              <Button variant="primary" type="submit">
+              <Button variant="primary" type="submit" disabled={saving}>
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                 Terbitkan Akun
               </Button>
             </DialogFooter>

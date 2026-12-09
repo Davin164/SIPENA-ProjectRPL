@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { AlertTriangle, CalendarDays, FileSpreadsheet, FolderCheck } from 'lucide-react';
-import { useState } from 'react';
+import { AlertTriangle, CalendarDays, FileSpreadsheet, FolderCheck, Loader2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '@/components/shared/empty-state';
 import { PageHeader } from '@/components/shared/page-header';
 import { StatusBadge } from '@/components/shared/status-badge';
@@ -10,17 +10,51 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { SAMPLE_SUBMISSIONS } from '@/lib/sample-data';
+import type { SubmissionItem } from '@/types/sipena';
 
 type LpjTab = 'WAITING' | 'OVERDUE' | 'ALL';
 
 export default function DekanatLpjQueuePage() {
+  const [submissions, setSubmissions] = useState<SubmissionItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<LpjTab>('WAITING');
 
-  const lpjItems = SAMPLE_SUBMISSIONS.filter((s) =>
-    ['MENUNGGU_VERIFIKASI_LPJ_SPJ', 'REVISI_LPJ_SPJ', 'PELAKSANAAN', 'SELESAI_ARSIP'].includes(
-      s.status,
-    ),
+  useEffect(() => {
+    let active = true;
+    fetch('/api/submissions', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data?.submissions)) {
+          setSubmissions(data.submissions);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const lpjItems = useMemo(
+    () =>
+      submissions.filter((s) =>
+        ['MENUNGGU_VERIFIKASI_LPJ_SPJ', 'REVISI_LPJ_SPJ', 'PELAKSANAAN', 'SELESAI_ARSIP'].includes(
+          s.status,
+        ),
+      ),
+    [submissions],
+  );
+
+  const waitingCount = useMemo(
+    () => lpjItems.filter((s) => s.status === 'MENUNGGU_VERIFIKASI_LPJ_SPJ').length,
+    [lpjItems],
+  );
+  const overdueCount = useMemo(
+    () => lpjItems.filter((s) => Boolean(s.lpjOverdue)).length,
+    [lpjItems],
   );
 
   const filtered = lpjItems.filter((item) => {
@@ -39,13 +73,18 @@ export default function DekanatLpjQueuePage() {
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as LpjTab)}>
         <TabsList>
-          <TabsTrigger value="WAITING">Menunggu Verifikasi (1)</TabsTrigger>
-          <TabsTrigger value="OVERDUE">Terlambat Unggah (1)</TabsTrigger>
+          <TabsTrigger value="WAITING">Menunggu Verifikasi ({waitingCount})</TabsTrigger>
+          <TabsTrigger value="OVERDUE">Terlambat Unggah ({overdueCount})</TabsTrigger>
           <TabsTrigger value="ALL">Semua Fase LPJ ({lpjItems.length})</TabsTrigger>
         </TabsList>
       </Tabs>
 
-      {filtered.length === 0 ? (
+      {loading ? (
+        <div className="flex items-center justify-center py-14 text-slate-500">
+          <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#1E3A8A]" />
+          <span className="text-sm font-medium">Memuat antrean LPJ/SPJ...</span>
+        </div>
+      ) : filtered.length === 0 ? (
         <EmptyState
           title="Belum ada berkas LPJ/SPJ pada kategori ini"
           description="Pilih tab lain untuk meninjau daftar pertanggungjawaban kegiatan."
