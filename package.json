@@ -2,7 +2,7 @@
   "name": "sipena-fasilkom",
   "version": "0.1.0",
   "private": true,
-  "description": "SiPENA — Sistem Pemberkasan & Penjadwalan Event ORMAWA/UKM Fasilkom Unsri",
+  "description": "SiPENA: Sistem Pemberkasan & Penjadwalan Event ORMAWA/UKM Fasilkom Unsri",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
