@@ -385,7 +385,7 @@ export default function MasterUsersPage() {
                   <SelectField value={orgShort} onChange={(e) => setOrgShort(e.target.value)}>
                     {orgs.map((org) => (
                       <option key={org.id} value={org.shortName}>
-                        {org.shortName} — {org.name}
+                        {org.shortName} - {org.name}
                       </option>
                     ))}
                   </SelectField>

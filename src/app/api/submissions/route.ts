@@ -224,7 +224,7 @@ export async function POST(request: Request) {
               slotType: 'HOLD',
               startAt,
               endAt,
-              title: `${org.shortName} — ${data.title}`,
+              title: `${org.shortName}: ${data.title}`,
               isActive: true,
               createdById: auth.user.id,
             },

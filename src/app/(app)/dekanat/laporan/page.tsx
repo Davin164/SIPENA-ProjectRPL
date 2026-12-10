@@ -199,7 +199,7 @@ export default function DekanatReportsPage() {
               .filter((o) => o.status === 'ACTIVE')
               .map((o) => (
                 <option key={o.id} value={o.shortName}>
-                  {o.shortName} — {o.name}
+                  {o.shortName} - {o.name}
                 </option>
               ))}
           </SelectField>
@@ -243,7 +243,7 @@ export default function DekanatReportsPage() {
             />
             <KpiCard
               label="Gedung Paling Aktif"
-              value={topVenue ? topVenue.name : '—'}
+              value={topVenue ? topVenue.name : '-'}
               hint={topVenue ? `${topVenue.count} kegiatan tercatat` : 'Belum ada pemakaian'}
               icon={Building2}
               tone="warning"

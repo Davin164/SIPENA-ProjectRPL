@@ -287,7 +287,7 @@ export default function MasterOrganizationsPage() {
               value={selectedPembinaId}
               onChange={(e) => setSelectedPembinaId(e.target.value)}
             >
-              <option value="">— Belum Ditugaskan —</option>
+              <option value="">Belum Ditugaskan</option>
               {pembinas.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} ({p.email})

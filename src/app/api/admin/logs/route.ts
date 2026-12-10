@@ -23,7 +23,7 @@ export async function GET() {
         entity: l.entity,
         code: l.entityCode,
         description: l.description,
-        ip: l.ipAddress ?? '—',
+        ip: l.ipAddress ?? '-',
         hash: l.sha256 ?? undefined,
       })),
     });

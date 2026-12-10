@@ -168,7 +168,7 @@ export async function PATCH(
                 slotType: 'HOLD',
                 startAt: sub.startAt,
                 endAt: sub.endAt,
-                title: `${sub.organization.shortName} — ${sub.title}`,
+                title: `${sub.organization.shortName}: ${sub.title}`,
                 isActive: true,
                 createdById: auth.user.id,
               },

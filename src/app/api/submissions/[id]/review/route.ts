@@ -198,7 +198,7 @@ export async function POST(
                   nextReviewerRole === 'DEKANAT'
                     ? `Siap Pengesahan Dekanat (${sub.code})`
                     : `Antrean Telaah BEM (${sub.code})`,
-                message: `${sub.organization.shortName} — ${sub.title} telah ditandatangani ${stage} dan siap ditelaah.`,
+                message: `${sub.organization.shortName}: ${sub.title} telah ditandatangani ${stage} dan siap ditelaah.`,
                 href: `/telaah/${sub.id}`,
                 kind: 'ACTION',
               })),

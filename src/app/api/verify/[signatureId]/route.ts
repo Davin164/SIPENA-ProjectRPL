@@ -144,11 +144,11 @@ export async function GET(
           title: subRow?.title ?? 'Dokumen Kegiatan ORMAWA Fasilkom Unsri',
           organizationName:
             (orgObj as { name?: string } | null)?.name ?? 'ORMAWA/UKM Fasilkom Unsri',
-          eventDateLabel: subRow?.start_at ? formatDateId(new Date(subRow.start_at)) : '—',
+          eventDateLabel: subRow?.start_at ? formatDateId(new Date(subRow.start_at)) : '-',
           eventTimeLabel:
             subRow?.start_at && subRow?.end_at
               ? formatTimeRangeWib(new Date(subRow.start_at), new Date(subRow.end_at))
-              : '—',
+              : '-',
           venueName: (venueObj as { name?: string } | null)?.name ?? 'Daring (Online)',
           signatures: ((allSigs ?? []) as unknown as SupabaseSigRow[]).map((item) => ({
             id: item.id,

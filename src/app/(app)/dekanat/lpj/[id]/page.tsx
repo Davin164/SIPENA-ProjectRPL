@@ -193,7 +193,7 @@ export default function DekanatLpjVerifyDetailPage() {
         <div className="min-h-[640px] lg:col-span-7">
           <PdfPreviewPane
             fileName={shownFileName}
-            title={`${activeDoc} — ${submission.title}`}
+            title={`${activeDoc} - ${submission.title}`}
             organizationName={submission.organizationName}
             code={submission.code}
           />

@@ -133,7 +133,7 @@ export default function DekanatAllSubmissionsPage() {
               .filter((o) => o.status === 'ACTIVE')
               .map((org) => (
                 <option key={org.id} value={org.shortName}>
-                  {org.shortName} — {org.name}
+                  {org.shortName} - {org.name}
                 </option>
               ))}
           </SelectField>

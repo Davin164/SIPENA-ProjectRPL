@@ -18,7 +18,7 @@ export async function PATCH(request: Request) {
   try {
     const body = await request.json();
 
-    // Password update action — requires old password verification
+    // Password update action (requires old password verification)
     if (body?.action === 'PASSWORD') {
       const currentPassword = String(body?.currentPassword ?? '');
       const newPassword = String(body?.newPassword ?? '');
