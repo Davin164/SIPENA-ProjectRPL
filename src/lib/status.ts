@@ -40,7 +40,7 @@ export const SUBMISSION_STATUS_MAP: Record<SubmissionStatus, StatusMeta> = {
   DRAFT: {
     label: 'Draft',
     shortLabel: 'Draft',
-    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+    badgeClass: 'bg-slate-100 text-slate-700',
     dotClass: 'bg-slate-500',
     icon: 'FileEdit',
     stepIndex: 0,
@@ -48,7 +48,7 @@ export const SUBMISSION_STATUS_MAP: Record<SubmissionStatus, StatusMeta> = {
   REVIEW_PEMBINA: {
     label: 'Ditelaah Dosen Pembina',
     shortLabel: 'Review Pembina',
-    badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
+    badgeClass: 'bg-sky-50 text-sky-700',
     dotClass: 'bg-sky-600',
     icon: 'Clock',
     stepIndex: 1,
@@ -56,7 +56,7 @@ export const SUBMISSION_STATUS_MAP: Record<SubmissionStatus, StatusMeta> = {
   REVISI_PEMBINA: {
     label: 'Revisi dari Pembina',
     shortLabel: 'Revisi Pembina',
-    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    badgeClass: 'bg-amber-50 text-amber-800',
     dotClass: 'bg-amber-500',
     icon: 'RotateCcw',
     stepIndex: 1,
@@ -65,7 +65,7 @@ export const SUBMISSION_STATUS_MAP: Record<SubmissionStatus, StatusMeta> = {
   REVIEW_BEM: {
     label: 'Ditelaah BEM',
     shortLabel: 'Review BEM',
-    badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
+    badgeClass: 'bg-sky-50 text-sky-700',
     dotClass: 'bg-sky-600',
     icon: 'Clock',
     stepIndex: 2,
@@ -73,7 +73,7 @@ export const SUBMISSION_STATUS_MAP: Record<SubmissionStatus, StatusMeta> = {
   REVISI_BEM: {
     label: 'Revisi dari BEM',
     shortLabel: 'Revisi BEM',
-    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    badgeClass: 'bg-amber-50 text-amber-800',
     dotClass: 'bg-amber-500',
     icon: 'RotateCcw',
     stepIndex: 2,
@@ -82,7 +82,7 @@ export const SUBMISSION_STATUS_MAP: Record<SubmissionStatus, StatusMeta> = {
   REVIEW_DEKANAT: {
     label: 'Menunggu Pengesahan Dekanat',
     shortLabel: 'Pengesahan Dekanat',
-    badgeClass: 'bg-violet-50 text-violet-700 border-violet-200',
+    badgeClass: 'bg-violet-50 text-violet-700',
     dotClass: 'bg-violet-600',
     icon: 'Stamp',
     stepIndex: 3,
@@ -90,7 +90,7 @@ export const SUBMISSION_STATUS_MAP: Record<SubmissionStatus, StatusMeta> = {
   REVISI_DEKANAT: {
     label: 'Revisi dari Dekanat',
     shortLabel: 'Revisi Dekanat',
-    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    badgeClass: 'bg-amber-50 text-amber-800',
     dotClass: 'bg-amber-500',
     icon: 'RotateCcw',
     stepIndex: 3,
@@ -99,7 +99,7 @@ export const SUBMISSION_STATUS_MAP: Record<SubmissionStatus, StatusMeta> = {
   DISETUJUI: {
     label: 'Disetujui',
     shortLabel: 'Disetujui',
-    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    badgeClass: 'bg-emerald-50 text-emerald-700',
     dotClass: 'bg-emerald-600',
     icon: 'CheckCircle2',
     stepIndex: 4,
@@ -107,7 +107,7 @@ export const SUBMISSION_STATUS_MAP: Record<SubmissionStatus, StatusMeta> = {
   PELAKSANAAN: {
     label: 'Sedang Berlangsung',
     shortLabel: 'Pelaksanaan',
-    badgeClass: 'bg-blue-50 text-[#1E3A8A] border-blue-200',
+    badgeClass: 'bg-blue-50 text-[#1E3A8A]',
     dotClass: 'bg-[#1E3A8A]',
     icon: 'Flag',
     stepIndex: 4,
@@ -115,7 +115,7 @@ export const SUBMISSION_STATUS_MAP: Record<SubmissionStatus, StatusMeta> = {
   MENUNGGU_VERIFIKASI_LPJ_SPJ: {
     label: 'LPJ/SPJ Diverifikasi',
     shortLabel: 'Verifikasi LPJ',
-    badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
+    badgeClass: 'bg-sky-50 text-sky-700',
     dotClass: 'bg-sky-600',
     icon: 'FolderCheck',
     stepIndex: 5,
@@ -123,7 +123,7 @@ export const SUBMISSION_STATUS_MAP: Record<SubmissionStatus, StatusMeta> = {
   REVISI_LPJ_SPJ: {
     label: 'Revisi LPJ/SPJ',
     shortLabel: 'Revisi LPJ',
-    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    badgeClass: 'bg-amber-50 text-amber-800',
     dotClass: 'bg-amber-500',
     icon: 'RotateCcw',
     stepIndex: 5,
@@ -132,7 +132,7 @@ export const SUBMISSION_STATUS_MAP: Record<SubmissionStatus, StatusMeta> = {
   SELESAI_ARSIP: {
     label: 'Selesai & Diarsipkan',
     shortLabel: 'Selesai & Arsip',
-    badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+    badgeClass: 'bg-emerald-100/80 text-emerald-800',
     dotClass: 'bg-emerald-800',
     icon: 'Archive',
     stepIndex: 6,
@@ -140,7 +140,7 @@ export const SUBMISSION_STATUS_MAP: Record<SubmissionStatus, StatusMeta> = {
   DIBATALKAN: {
     label: 'Dibatalkan',
     shortLabel: 'Dibatalkan',
-    badgeClass: 'bg-red-50 text-red-700 border-red-200',
+    badgeClass: 'bg-red-50 text-red-700',
     dotClass: 'bg-red-600',
     icon: 'XCircle',
     stepIndex: -1,
@@ -151,22 +151,22 @@ export const ROLE_LABELS: Record<UserRole, { name: string; short: string; badgeC
   ORMAWA: {
     name: 'Organisasi / UKM',
     short: 'ORMAWA',
-    badgeClass: 'bg-blue-50 text-[#1E3A8A] border-blue-200',
+    badgeClass: 'bg-blue-50 text-[#1E3A8A]',
   },
   PEMBINA: {
     name: 'Dosen Pembina',
     short: 'Pembina',
-    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    badgeClass: 'bg-amber-50 text-amber-800',
   },
   BEM: {
     name: 'BEM Fasilkom',
     short: 'BEM',
-    badgeClass: 'bg-sky-50 text-sky-800 border-sky-200',
+    badgeClass: 'bg-sky-50 text-sky-800',
   },
   DEKANAT: {
     name: 'Dekanat Fasilkom',
     short: 'Dekanat',
-    badgeClass: 'bg-violet-50 text-violet-800 border-violet-200',
+    badgeClass: 'bg-violet-50 text-violet-800',
   },
 };
 

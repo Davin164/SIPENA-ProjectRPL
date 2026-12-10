@@ -34,7 +34,7 @@ export function formatTimeRangeWib(start: Date, end: Date): string {
     hour12: false,
     timeZone: TZ,
   });
-  return `${fmt.format(start).replace(':', '.')} – ${fmt.format(end).replace(':', '.')} WIB`;
+  return `${fmt.format(start).replace(':', '.')} - ${fmt.format(end).replace(':', '.')} WIB`;
 }
 
 export function formatDateTimeWib(date: Date): string {

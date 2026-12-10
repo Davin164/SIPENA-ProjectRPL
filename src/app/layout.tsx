@@ -18,11 +18,11 @@ const jetBrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: 'SiPENA — Pemberkasan & Penjadwalan Event Fasilkom Unsri',
+    default: 'SiPENA | Portal Event ORMAWA Fasilkom Unsri',
     template: '%s | SiPENA Fasilkom Unsri',
   },
   description:
-    'Sistem Pemberkasan Proposal, LPJ/SPJ, Tanda Tangan Digital, dan Penjadwalan Gedung Anti-Bentrok ORMAWA/UKM Fakultas Ilmu Komputer Universitas Sriwijaya.',
+    'Portal pengelolaan proposal kegiatan, penjadwalan ruangan, pengesahan QR digital, dan publikasi event ORMAWA Fakultas Ilmu Komputer Universitas Sriwijaya.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -140,13 +140,13 @@ export function PdfPreviewPane({
               <div className="space-y-3 text-sm leading-relaxed text-slate-700">
                 <p className="font-bold text-slate-900">{title}</p>
                 <p>
-                  <strong>I. Latar Belakang</strong> — Kegiatan ini diselenggarakan guna
+                  <strong>I. Latar Belakang:</strong> Kegiatan ini diselenggarakan guna
                   meningkatkan kompetensi akademik, kepemimpinan, dan kolaborasi mahasiswa di
                   lingkungan Fakultas Ilmu Komputer Universitas Sriwijaya pada Tahun Akademik
                   2026/2027.
                 </p>
                 <p>
-                  <strong>II. Tujuan Kegiatan</strong> — Memberikan wawasan praktis industri
+                  <strong>II. Tujuan Kegiatan:</strong> Memberikan wawasan praktis industri
                   teknologi informasi serta wadah pengembangan kreativitas anggota ORMAWA/UKM.
                 </p>
                 <div className="rounded-lg bg-slate-50 p-4 text-xs text-slate-600">
@@ -204,7 +204,7 @@ export function PdfPreviewPane({
               <div className="border-b-2 border-[#1E3A8A] pb-3">
                 <p className="text-base font-extrabold text-[#1E3A8A]">LEMBAR PENGESAHAN DIGITAL</p>
                 <p className="text-xs text-slate-500">
-                  Fakultas Ilmu Komputer — Universitas Sriwijaya (Stempel TTD QR Terverifikasi)
+                  Fakultas Ilmu Komputer, Universitas Sriwijaya (Stempel TTD QR Terverifikasi)
                 </p>
               </div>
               <div className="space-y-3">

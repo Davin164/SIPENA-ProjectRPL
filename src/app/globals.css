@@ -30,17 +30,10 @@
   .bg-stripe-block {
     background-image: repeating-linear-gradient(
       -45deg,
-      #e2e8f0,
+      #f1f5f9,
+      #f1f5f9 6px,
       #e2e8f0 6px,
-      #cbd5e1 6px,
-      #cbd5e1 12px
+      #e2e8f0 12px
     );
-  }
-
-  .bg-grid-subtle {
-    background-size: 32px 32px;
-    background-image:
-      linear-gradient(to right, rgb(30 58 138 / 0.04) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(30 58 138 / 0.04) 1px, transparent 1px);
   }
 }

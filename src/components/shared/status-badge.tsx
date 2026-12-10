@@ -43,7 +43,7 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold leading-none',
+        'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium leading-none',
         meta.badgeClass,
         className,
       )}
@@ -59,20 +59,20 @@ export function SlotStatusBadge({ status }: { status?: SlotBookingStatus }) {
 
   const map: Record<SlotBookingStatus, { label: string; cls: string }> = {
     HOLD: {
-      label: 'Slot Terkunci (HOLD)',
-      cls: 'bg-amber-50 text-amber-800 border-amber-300',
+      label: 'Slot HOLD',
+      cls: 'bg-amber-50 text-amber-800',
     },
     CONFIRMED: {
-      label: 'Slot Dikonfirmasi',
-      cls: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      label: 'Slot Terkonfirmasi',
+      cls: 'bg-emerald-50 text-emerald-700',
     },
     BLOCK: {
       label: 'Diblokir Dekanat',
-      cls: 'bg-slate-200 text-slate-800 border-slate-300',
+      cls: 'bg-slate-200/80 text-slate-700',
     },
     RELEASED: {
       label: 'Slot Dilepas',
-      cls: 'bg-slate-100 text-slate-500 border-slate-200',
+      cls: 'bg-slate-100 text-slate-500',
     },
   };
 
@@ -80,7 +80,7 @@ export function SlotStatusBadge({ status }: { status?: SlotBookingStatus }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
+        'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium',
         item.cls,
       )}
     >
