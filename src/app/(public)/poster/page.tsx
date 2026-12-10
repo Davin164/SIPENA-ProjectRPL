@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { ArrowLeft, Building2, CalendarDays, Clock, MapPin, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { MotionReveal } from '@/components/shared/motion-reveal';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -14,6 +15,12 @@ import {
 import { Input, SelectField } from '@/components/ui/input';
 import type { PublicCampusEvent, PublicEventPhase } from '@/types/sipena';
 import { cn, formatCampusLabel, formatEventLocation } from '@/lib/utils';
+
+const PHASE_ORDER: Record<PublicEventPhase, number> = {
+  ONGOING: 0,
+  UPCOMING: 1,
+  PAST: 2,
+};
 
 const PHASE_META: Record<PublicEventPhase, { label: string; badgeClass: string }> = {
   ONGOING: {
@@ -56,7 +63,10 @@ export default function EventPostersPage() {
   );
 
   const publishedEvents = useMemo(
-    () => eventsSource.filter((e) => e.publishStatus === 'PUBLISHED'),
+    () =>
+      eventsSource
+        .filter((e) => e.publishStatus === 'PUBLISHED')
+        .sort((a, b) => PHASE_ORDER[a.phase] - PHASE_ORDER[b.phase]),
     [eventsSource],
   );
 
@@ -101,7 +111,7 @@ export default function EventPostersPage() {
         </div>
 
         {/* Header */}
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="animate-fade-up flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-semibold text-[#1E3A8A]">
               Galeri Poster ({publishedEvents.length} acara)
@@ -195,59 +205,60 @@ export default function EventPostersPage() {
             </Button>
           </div>
         ) : (
-          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((ev) => {
+          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {filtered.map((ev, idx) => {
               const meta = PHASE_META[ev.phase];
               return (
-                <button
-                  key={ev.id}
-                  type="button"
-                  onClick={() => setSelectedEvent(ev)}
-                  className="group relative flex aspect-[3/4] w-full flex-col justify-between overflow-hidden rounded-2xl bg-slate-900 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
-                >
-                  <img
-                    src={ev.posterUrl}
-                    alt={`Poster ${ev.title}`}
-                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/60 via-transparent to-slate-950/90" />
+                <MotionReveal key={ev.id} delayMs={Math.min(idx * 55, 240)}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEvent(ev)}
+                    className="group relative flex aspect-[3/4] w-full flex-col justify-between overflow-hidden rounded-2xl bg-slate-900 text-left shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+                  >
+                    <img
+                      src={ev.posterUrl}
+                      alt={`Poster ${ev.title}`}
+                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/60 via-transparent to-slate-950/90" />
 
-                  <div className="relative z-10 flex items-center justify-between gap-2 p-4">
-                    <span className="rounded-md bg-white/95 px-2.5 py-1 text-[11px] font-bold text-[#1E3A8A]">
-                      {ev.organizationShort}
-                    </span>
-                    <span
-                      className={cn(
-                        'rounded-md px-2 py-0.5 text-[11px] font-medium',
-                        ev.phase === 'ONGOING'
-                          ? 'bg-emerald-500 text-white'
-                          : ev.phase === 'PAST'
-                            ? 'bg-slate-800/80 text-slate-200'
-                            : 'bg-slate-900/75 text-white',
-                      )}
-                    >
-                      {meta.label}
-                    </span>
-                  </div>
-
-                  <div className="relative z-10 space-y-2 p-5 text-white">
-                    <h2 className="text-lg font-bold leading-snug text-white">{ev.title}</h2>
-                    <div className="space-y-1 text-xs text-slate-200">
-                      <p className="flex items-center gap-1.5">
-                        <CalendarDays className="h-3.5 w-3.5 shrink-0 text-slate-300" />
-                        <span>
-                          {ev.dateLabel}, {ev.timeLabel}
-                        </span>
-                      </p>
-                      <p className="flex items-center gap-1.5">
-                        <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-300" />
-                        <span className="truncate">
-                          {formatEventLocation(ev.venueName, ev.campusArea)}
-                        </span>
-                      </p>
+                    <div className="relative z-10 flex items-center justify-between gap-2 p-4">
+                      <span className="rounded-md bg-white/95 px-2.5 py-1 text-[11px] font-bold text-[#1E3A8A]">
+                        {ev.organizationShort}
+                      </span>
+                      <span
+                        className={cn(
+                          'rounded-md px-2 py-0.5 text-[11px] font-medium',
+                          ev.phase === 'ONGOING'
+                            ? 'bg-emerald-500 text-white'
+                            : ev.phase === 'PAST'
+                              ? 'bg-slate-800/80 text-slate-200'
+                              : 'bg-slate-900/75 text-white',
+                        )}
+                      >
+                        {meta.label}
+                      </span>
                     </div>
-                  </div>
-                </button>
+
+                    <div className="relative z-10 space-y-2 p-5 text-white transition-transform duration-300 group-hover:-translate-y-0.5">
+                      <h2 className="text-lg font-bold leading-snug text-white">{ev.title}</h2>
+                      <div className="space-y-1 text-xs text-slate-200">
+                        <p className="flex items-center gap-1.5">
+                          <CalendarDays className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+                          <span>
+                            {ev.dateLabel}, {ev.timeLabel}
+                          </span>
+                        </p>
+                        <p className="flex items-center gap-1.5">
+                          <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+                          <span className="truncate">
+                            {formatEventLocation(ev.venueName, ev.campusArea)}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+                </MotionReveal>
               );
             })}
           </div>

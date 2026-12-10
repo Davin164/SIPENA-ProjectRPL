@@ -2,6 +2,7 @@
 
 import { ArrowRight, Building2, CalendarDays, Clock, MapPin, Search, Users } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { MotionReveal } from '@/components/shared/motion-reveal';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -13,6 +14,12 @@ import {
 import { Input, SelectField } from '@/components/ui/input';
 import type { PublicCampusEvent, PublicEventPhase } from '@/types/sipena';
 import { cn, formatCampusLabel, formatEventLocation } from '@/lib/utils';
+
+const PHASE_ORDER: Record<PublicEventPhase, number> = {
+  ONGOING: 0,
+  UPCOMING: 1,
+  PAST: 2,
+};
 
 const PHASE_LABELS: Record<PublicEventPhase, { label: string; cls: string }> = {
   ONGOING: {
@@ -57,22 +64,24 @@ export default function PublicAgendaPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return eventsSource.filter((ev) => {
-      const matchPhase = phase === 'ALL' || ev.phase === phase;
-      const matchOrg = orgFilter === 'ALL' || ev.organizationShort === orgFilter;
-      const matchArea = areaFilter === 'ALL' || ev.campusArea === areaFilter;
-      const matchQ =
-        !q ||
-        ev.title.toLowerCase().includes(q) ||
-        ev.organizationName.toLowerCase().includes(q) ||
-        ev.venueName.toLowerCase().includes(q);
-      return matchPhase && matchOrg && matchArea && matchQ;
-    });
+    return eventsSource
+      .filter((ev) => {
+        const matchPhase = phase === 'ALL' || ev.phase === phase;
+        const matchOrg = orgFilter === 'ALL' || ev.organizationShort === orgFilter;
+        const matchArea = areaFilter === 'ALL' || ev.campusArea === areaFilter;
+        const matchQ =
+          !q ||
+          ev.title.toLowerCase().includes(q) ||
+          ev.organizationName.toLowerCase().includes(q) ||
+          ev.venueName.toLowerCase().includes(q);
+        return matchPhase && matchOrg && matchArea && matchQ;
+      })
+      .sort((a, b) => PHASE_ORDER[a.phase] - PHASE_ORDER[b.phase]);
   }, [eventsSource, phase, orgFilter, areaFilter, query]);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div>
+      <div className="animate-fade-up">
         <p className="text-xs font-semibold text-[#1E3A8A]">Agenda Kemahasiswaan, TA 2026/2027</p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
           Jadwal Event ORMAWA &amp; UKM
@@ -180,64 +189,66 @@ export default function PublicAgendaPage() {
         </div>
       ) : (
         <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((ev) => {
+          {filtered.map((ev, idx) => {
             const meta = PHASE_LABELS[ev.phase];
             return (
-              <div
-                key={ev.id}
-                className="flex flex-col justify-between rounded-xl bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-slate-200/60 transition-all hover:ring-slate-300/90"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={cn(
-                        'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium',
-                        meta.cls,
-                      )}
-                    >
-                      {meta.label}
-                    </span>
-                    <span className="text-xs font-semibold text-slate-600">
-                      {ev.organizationShort}
-                    </span>
-                  </div>
-
-                  <h2 className="mt-3 text-base font-semibold leading-snug text-slate-900">
-                    {ev.title}
-                  </h2>
-                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-500">
-                    {ev.summary}
-                  </p>
-
-                  <div className="mt-4 space-y-1.5 text-xs text-slate-500">
-                    <p className="flex items-center gap-2">
-                      <CalendarDays className="h-3.5 w-3.5 text-slate-400" />
-                      <span className="font-medium text-slate-700">{ev.dateLabel}</span>
-                    </p>
-                    <p className="flex items-center gap-2">
-                      <Clock className="h-3.5 w-3.5 text-slate-400" />
-                      <span>{ev.timeLabel}</span>
-                    </p>
-                    <p className="flex items-center gap-2">
-                      <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                      <span className="truncate">
-                        {formatEventLocation(ev.venueName, ev.campusArea)}
+              <MotionReveal key={ev.id} delayMs={Math.min(idx * 50, 240)}>
+                <div className="group flex h-full flex-col justify-between rounded-xl bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-slate-200/60 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:ring-slate-300/90">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium',
+                          meta.cls,
+                        )}
+                      >
+                        {ev.phase === 'ONGOING' && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        )}
+                        {meta.label}
                       </span>
+                      <span className="text-xs font-semibold text-slate-600">
+                        {ev.organizationShort}
+                      </span>
+                    </div>
+
+                    <h2 className="mt-3 text-base font-semibold leading-snug text-slate-900 transition-colors group-hover:text-[#1E3A8A]">
+                      {ev.title}
+                    </h2>
+                    <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-500">
+                      {ev.summary}
                     </p>
+
+                    <div className="mt-4 space-y-1.5 text-xs text-slate-500">
+                      <p className="flex items-center gap-2">
+                        <CalendarDays className="h-3.5 w-3.5 text-slate-400" />
+                        <span className="font-medium text-slate-700">{ev.dateLabel}</span>
+                      </p>
+                      <p className="flex items-center gap-2">
+                        <Clock className="h-3.5 w-3.5 text-slate-400" />
+                        <span>{ev.timeLabel}</span>
+                      </p>
+                      <p className="flex items-center gap-2">
+                        <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                        <span className="truncate">
+                          {formatEventLocation(ev.venueName, ev.campusArea)}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 flex items-center justify-between pt-2">
+                    <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                      <Users className="h-3.5 w-3.5" />
+                      {ev.participants} peserta
+                    </span>
+                    <Button variant="ghost" size="sm" onClick={() => setSelectedEvent(ev)}>
+                      Detail
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                    </Button>
                   </div>
                 </div>
-
-                <div className="mt-5 flex items-center justify-between pt-2">
-                  <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-                    <Users className="h-3.5 w-3.5" />
-                    {ev.participants} peserta
-                  </span>
-                  <Button variant="ghost" size="sm" onClick={() => setSelectedEvent(ev)}>
-                    Detail
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </div>
+              </MotionReveal>
             );
           })}
         </div>
