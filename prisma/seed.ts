@@ -127,7 +127,7 @@ async function ensureSupabaseAuthUsers(): Promise<Map<string, string>> {
 
   if (!url || !serviceKey) {
     console.warn(
-      '⚠️  NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set — seeding Postgres users with deterministic UUIDs only (skipping Supabase Auth sync).',
+      '⚠️  NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set: seeding Postgres users with deterministic UUIDs only (skipping Supabase Auth sync).',
     );
     for (const u of SEED_USERS) emailToAuthId.set(u.email, u.id);
     return emailToAuthId;
@@ -203,10 +203,10 @@ async function main() {
 
   // 2. Academic Period
   const activePeriod = await prisma.academicPeriod.upsert({
-    where: { name: 'TA 2026/2027 — Semester Ganjil' },
+    where: { name: 'TA 2026/2027: Semester Ganjil' },
     update: { isActive: true },
     create: {
-      name: 'TA 2026/2027 — Semester Ganjil',
+      name: 'TA 2026/2027: Semester Ganjil',
       startDate: new Date('2026-08-01T00:00:00+07:00'),
       endDate: new Date('2027-01-31T23:59:59+07:00'),
       revisionDeadlineDays: 14,
@@ -403,10 +403,10 @@ async function main() {
       slotType: 'CONFIRMED' as const,
       lpjDeadlineAt: new Date('2027-01-01T23:59:00+07:00'),
       rundown: [
-        { time: '08.00 – 08.30', activity: 'Registrasi Peserta & Pembukaan', pic: 'Divisi Acara' },
-        { time: '08.30 – 09.00', activity: 'Sambutan Dekan & Ketua HIMSI', pic: 'Protokoler' },
-        { time: '09.00 – 11.15', activity: 'Sesi Materi Utama & Diskusi Panel', pic: 'Moderator' },
-        { time: '11.15 – 12.00', activity: 'Tanya Jawab & Penutupan', pic: 'Divisi Acara' },
+        { time: '08.00 - 08.30', activity: 'Registrasi Peserta & Pembukaan', pic: 'Divisi Acara' },
+        { time: '08.30 - 09.00', activity: 'Sambutan Dekan & Ketua HIMSI', pic: 'Protokoler' },
+        { time: '09.00 - 11.15', activity: 'Sesi Materi Utama & Diskusi Panel', pic: 'Moderator' },
+        { time: '11.15 - 12.00', activity: 'Tanya Jawab & Penutupan', pic: 'Divisi Acara' },
       ],
     },
     {
@@ -430,9 +430,9 @@ async function main() {
       versionCount: 1,
       slotType: 'CONFIRMED' as const,
       rundown: [
-        { time: '09.00 – 10.30', activity: 'Pengenalan Container & Arsitektur Docker', pic: 'Pemateri HMIF' },
-        { time: '10.30 – 12.00', activity: 'Hands-on Dockerfile & Multi-stage Build', pic: 'Asisten Lab' },
-        { time: '13.00 – 15.00', activity: 'Deploy Stack dengan Docker Compose', pic: 'Divisi Akademik' },
+        { time: '09.00 - 10.30', activity: 'Pengenalan Container & Arsitektur Docker', pic: 'Pemateri HMIF' },
+        { time: '10.30 - 12.00', activity: 'Hands-on Dockerfile & Multi-stage Build', pic: 'Asisten Lab' },
+        { time: '13.00 - 15.00', activity: 'Deploy Stack dengan Docker Compose', pic: 'Divisi Akademik' },
       ],
     },
     {
@@ -456,9 +456,9 @@ async function main() {
       versionCount: 1,
       slotType: 'CONFIRMED' as const,
       rundown: [
-        { time: '08.30 – 09.30', activity: 'Pembukaan Pameran & Kunjungan Dekanat', pic: 'BEM Fasilkom' },
-        { time: '09.30 – 15.30', activity: 'Demo Karya & Penilaian Juri', pic: 'Divisi Acara' },
-        { time: '15.30 – 16.30', activity: 'Pengumuman Karya Terbaik & Penutupan', pic: 'MC' },
+        { time: '08.30 - 09.30', activity: 'Pembukaan Pameran & Kunjungan Dekanat', pic: 'BEM Fasilkom' },
+        { time: '09.30 - 15.30', activity: 'Demo Karya & Penilaian Juri', pic: 'Divisi Acara' },
+        { time: '15.30 - 16.30', activity: 'Pengumuman Karya Terbaik & Penutupan', pic: 'MC' },
       ],
     },
     {
@@ -482,9 +482,9 @@ async function main() {
       versionCount: 1,
       slotType: 'HOLD' as const,
       rundown: [
-        { time: '14.00 – 15.30', activity: 'Bedah Materi Graph & DP', pic: 'Coach CP' },
-        { time: '15.30 – 17.30', activity: 'Simulasi Kontes 2 Jam', pic: 'Panitia' },
-        { time: '17.30 – 18.00', activity: 'Pembahasan Editorial Soal', pic: 'Coach CP' },
+        { time: '14.00 - 15.30', activity: 'Bedah Materi Graph & DP', pic: 'Coach CP' },
+        { time: '15.30 - 17.30', activity: 'Simulasi Kontes 2 Jam', pic: 'Panitia' },
+        { time: '17.30 - 18.00', activity: 'Pembahasan Editorial Soal', pic: 'Coach CP' },
       ],
     },
     {
@@ -508,9 +508,9 @@ async function main() {
       versionCount: 1,
       slotType: 'HOLD' as const,
       rundown: [
-        { time: '13.00 – 13.30', activity: 'Pembukaan & Pengenalan Design Sprint', pic: 'Ketua Pelaksana' },
-        { time: '13.30 – 15.30', activity: 'Hands-on Wireframing & Prototyping', pic: 'Pemateri' },
-        { time: '15.30 – 16.00', activity: 'Presentasi Kelompok & Penutupan', pic: 'Divisi Acara' },
+        { time: '13.00 - 13.30', activity: 'Pembukaan & Pengenalan Design Sprint', pic: 'Ketua Pelaksana' },
+        { time: '13.30 - 15.30', activity: 'Hands-on Wireframing & Prototyping', pic: 'Pemateri' },
+        { time: '15.30 - 16.00', activity: 'Presentasi Kelompok & Penutupan', pic: 'Divisi Acara' },
       ],
     },
     {
@@ -534,9 +534,9 @@ async function main() {
       versionCount: 1,
       slotType: 'HOLD' as const,
       rundown: [
-        { time: '10.00 – 10.30', activity: 'Pengenalan Komponen ESP32', pic: 'Mentor IoT' },
-        { time: '10.30 – 12.30', activity: 'Perakitan Sensor & Coding', pic: 'Asisten Lab' },
-        { time: '12.30 – 13.00', activity: 'Uji Coba Rangkaian', pic: 'Ketua UKM' },
+        { time: '10.00 - 10.30', activity: 'Pengenalan Komponen ESP32', pic: 'Mentor IoT' },
+        { time: '10.30 - 12.30', activity: 'Perakitan Sensor & Coding', pic: 'Asisten Lab' },
+        { time: '12.30 - 13.00', activity: 'Uji Coba Rangkaian', pic: 'Ketua UKM' },
       ],
     },
     {
@@ -561,9 +561,9 @@ async function main() {
       slotType: 'HOLD' as const,
       revisionDeadlineAt: new Date('2026-12-21T23:59:00+07:00'),
       rundown: [
-        { time: '08.30 – 09.30', activity: 'Pembukaan & Keynote Industri', pic: 'Divisi Acara' },
-        { time: '09.30 – 15.00', activity: 'Expo Booth & CV Review', pic: 'Divisi Humas' },
-        { time: '15.00 – 16.00', activity: 'Penutupan', pic: 'Divisi Acara' },
+        { time: '08.30 - 09.30', activity: 'Pembukaan & Keynote Industri', pic: 'Divisi Acara' },
+        { time: '09.30 - 15.00', activity: 'Expo Booth & CV Review', pic: 'Divisi Humas' },
+        { time: '15.00 - 16.00', activity: 'Penutupan', pic: 'Divisi Acara' },
       ],
     },
     {
@@ -587,9 +587,9 @@ async function main() {
       versionCount: 1,
       slotType: 'CONFIRMED' as const,
       rundown: [
-        { time: '08.30 – 09.30', activity: 'Technical Meeting & Registrasi Tim', pic: 'Panitia Robotika' },
-        { time: '09.30 – 14.00', activity: 'Babak Penyisihan & Final Line Follower', pic: 'Juri' },
-        { time: '14.00 – 15.30', activity: 'Penyerahan Juara & Penutupan', pic: 'Ketua UKM' },
+        { time: '08.30 - 09.30', activity: 'Technical Meeting & Registrasi Tim', pic: 'Panitia Robotika' },
+        { time: '09.30 - 14.00', activity: 'Babak Penyisihan & Final Line Follower', pic: 'Juri' },
+        { time: '14.00 - 15.30', activity: 'Penyerahan Juara & Penutupan', pic: 'Ketua UKM' },
       ],
     },
     {
@@ -614,8 +614,8 @@ async function main() {
       slotType: 'CONFIRMED' as const,
       lpjDeadlineAt: new Date('2026-12-09T23:59:00+07:00'),
       rundown: [
-        { time: '09.00 – 11.30', activity: 'Pemaparan Narasumber & Studi Kasus', pic: 'HIMSI' },
-        { time: '11.30 – 12.00', activity: 'Diskusi & Penyerahan Sertifikat', pic: 'Divisi Acara' },
+        { time: '09.00 - 11.30', activity: 'Pemaparan Narasumber & Studi Kasus', pic: 'HIMSI' },
+        { time: '11.30 - 12.00', activity: 'Diskusi & Penyerahan Sertifikat', pic: 'Divisi Acara' },
       ],
     },
     {
@@ -639,7 +639,7 @@ async function main() {
       phase: 'LPJ_SPJ' as const,
       versionCount: 1,
       slotType: null,
-      rundown: [{ time: '09.00 – 11.30', activity: 'Praktik Git & GitHub Flow', pic: 'HIMSI' }],
+      rundown: [{ time: '09.00 - 11.30', activity: 'Praktik Git & GitHub Flow', pic: 'HIMSI' }],
     },
     {
       code: 'EVT-2026-0002',
@@ -662,8 +662,8 @@ async function main() {
       versionCount: 1,
       slotType: 'CONFIRMED' as const,
       rundown: [
-        { time: '08.00 – 11.30', activity: 'Presentasi Profil ORMAWA & UKM', pic: 'BEM' },
-        { time: '13.00 – 15.00', activity: 'Open Recruitment & Kunjungan Stand', pic: 'Seluruh ORMAWA' },
+        { time: '08.00 - 11.30', activity: 'Presentasi Profil ORMAWA & UKM', pic: 'BEM' },
+        { time: '13.00 - 15.00', activity: 'Open Recruitment & Kunjungan Stand', pic: 'Seluruh ORMAWA' },
       ],
     },
   ];
@@ -724,7 +724,7 @@ async function main() {
           slotType: s.slotType,
           startAt: s.startAt,
           endAt: s.endAt,
-          title: `${s.orgShort} — ${s.title}`,
+          title: `${s.orgShort}: ${s.title}`,
           isActive: true,
           createdById: s.submittedById,
         },
@@ -751,7 +751,7 @@ async function main() {
     });
   }
 
-  // 9. Seed Documents & Digital Signatures for EVT-2026-0014 (Semnas RPL — 3 full QR Signatures)
+  // 9. Seed Documents & Digital Signatures for EVT-2026-0014 (Semnas RPL: 3 full QR Signatures)
   const semnasId = subByCode.get('EVT-2026-0014')!;
   const semnasSha = '8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4';
 
