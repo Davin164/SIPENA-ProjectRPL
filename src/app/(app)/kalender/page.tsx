@@ -130,7 +130,7 @@ export default function CalendarPage() {
                 date,
                 startHour,
                 endHour,
-                timeLabel: `${String(startHour).padStart(2, '0')}.00 – ${String(endHour).padStart(2, '0')}.00 WIB`,
+                timeLabel: `${String(startHour).padStart(2, '0')}.00 - ${String(endHour).padStart(2, '0')}.00 WIB`,
                 status: s.slotType,
                 title: s.title,
                 reason: s.reason,

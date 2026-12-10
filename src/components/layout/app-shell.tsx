@@ -331,22 +331,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const renderSidebarNav = (isMobile = false) => (
     <div className="flex h-full flex-col">
       {/* Brand header */}
-      <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 px-4">
+      <div className="flex h-16 shrink-0 items-center justify-between px-4">
         <Link
           href="/dashboard"
           className="flex min-w-0 items-center gap-2.5"
           onClick={() => isMobile && setMobileOpen(false)}
         >
-          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#1E3A8A] text-white shadow-sm">
-            <FileCheck2 className="h-5 w-5" />
-            <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#F59E0B]" />
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1E3A8A] text-white">
+            <FileCheck2 className="h-4 w-4" />
           </div>
           {(!collapsed || isMobile) && (
             <div className="min-w-0 leading-tight">
-              <p className="truncate text-base font-extrabold tracking-tight text-[#1E3A8A]">
-                SiPENA
-              </p>
-              <p className="truncate text-[11px] font-medium text-slate-500">Fasilkom Unsri</p>
+              <p className="truncate text-sm font-bold tracking-tight text-slate-900">SiPENA</p>
+              <p className="truncate text-[11px] text-slate-500">Fasilkom Unsri</p>
             </div>
           )}
         </Link>
@@ -374,24 +371,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </div>
 
-      {/* Role Context Chip */}
+      {/* Role Context */}
       {(!collapsed || isMobile) && (
-        <div className="border-b border-slate-100 px-4 py-3">
-          <div className="rounded-[10px] border border-slate-200 bg-slate-50/80 p-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span
-                className={cn(
-                  'inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold',
-                  ROLE_LABELS[role].badgeClass,
-                )}
-              >
-                {ROLE_LABELS[role].name}
-              </span>
-              <span className="h-2 w-2 rounded-full bg-emerald-500" title="Sesi Aktif" />
-            </div>
-            <p className="mt-1.5 truncate text-xs font-bold text-slate-900">{user.name}</p>
+        <div className="px-4 pb-2 pt-1">
+          <div className="rounded-lg bg-slate-50 px-3 py-2.5">
+            <span
+              className={cn(
+                'inline-flex rounded-md px-2 py-0.5 text-[10px] font-semibold',
+                ROLE_LABELS[role].badgeClass,
+              )}
+            >
+              {ROLE_LABELS[role].name}
+            </span>
+            <p className="mt-1.5 truncate text-xs font-semibold text-slate-900">{user.name}</p>
             <p className="truncate text-[11px] text-slate-500">
-              {user.organizationShort ? `${user.organizationShort} · ` : ''}
+              {user.organizationShort ? `${user.organizationShort}, ` : ''}
               {user.positionTitle}
             </p>
           </div>
@@ -457,7 +451,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       {/* Bottom Portal Shortcut */}
-      <div className="border-t border-slate-200 p-3">
+      <div className="border-t border-slate-200/60 p-3">
         <Link
           href="/"
           className={cn(
@@ -478,7 +472,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          'sticky top-0 hidden h-screen shrink-0 border-r border-slate-200 bg-white transition-all duration-200 lg:block',
+          'sticky top-0 hidden h-screen shrink-0 border-r border-slate-200/60 bg-white transition-all duration-200 lg:block',
           collapsed ? 'w-[72px]' : 'w-[264px]',
         )}
       >
@@ -501,7 +495,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Topbar */}
-        <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur">
+        <header className="sticky top-0 z-30 border-b border-slate-200/60 bg-white/95 backdrop-blur-sm">
           <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
             {/* Left: Mobile menu + Breadcrumb */}
             <div className="flex min-w-0 items-center gap-2.5">
@@ -555,7 +549,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     setNotifOpen((o) => !o);
                     setUserMenuOpen(false);
                   }}
-                  className="relative inline-flex h-9 w-9 items-center justify-center rounded-[8px] border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-[#1E3A8A]"
+                  className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-[#1E3A8A]"
                   aria-label="Notifikasi"
                 >
                   <Bell className="h-4 w-4" />
@@ -644,7 +638,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     setUserMenuOpen((o) => !o);
                     setNotifOpen(false);
                   }}
-                  className="flex items-center gap-2 rounded-[9px] border border-slate-200 bg-white px-2 py-1.5 text-left hover:bg-slate-50"
+                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-slate-100"
                 >
                   <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1E3A8A] text-xs font-bold text-white">
                     {user.name
@@ -714,8 +708,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600">
                   <ShieldAlert className="h-6 w-6" />
                 </div>
-                <h1 className="mt-4 text-lg font-extrabold text-slate-900">
-                  403 — Akses Halaman Ditolak
+                <h1 className="mt-4 text-lg font-bold text-slate-900">
+                  Akses Halaman Ditolak (403)
                 </h1>
                 <p className="mt-2 text-sm text-slate-600">
                   {SYSTEM_MESSAGES.FORBIDDEN}. Peran Anda saat ini adalah{' '}

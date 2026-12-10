@@ -182,7 +182,7 @@ export default function ReviewerQueuePage() {
                 key={sub.id}
                 className={
                   isActionableHere
-                    ? 'border-[#1E3A8A]/30 bg-white shadow-sm transition-all hover:shadow-card-hover'
+                    ? 'bg-white ring-1 ring-[#1E3A8A]/20 transition-all hover:shadow-sm'
                     : 'transition-all hover:bg-slate-50/70'
                 }
               >

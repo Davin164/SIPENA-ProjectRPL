@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   ArrowRight,
   CalendarDays,
-  CheckCircle2,
   Clock,
   FilePlus2,
   FileText,
@@ -85,7 +84,7 @@ export function OrmawaDashboard() {
                   date,
                   startHour,
                   endHour,
-                  timeLabel: `${String(startHour).padStart(2, '0')}.00 – ${String(endHour).padStart(2, '0')}.00 WIB`,
+                  timeLabel: `${String(startHour).padStart(2, '0')}.00 - ${String(endHour).padStart(2, '0')}.00 WIB`,
                   status: s.slotType,
                   title: s.title,
                   organizationShort: s.organizationShort,
@@ -119,8 +118,7 @@ export function OrmawaDashboard() {
     <div className="space-y-6">
       <PageHeader
         title="Dashboard Organisasi / UKM"
-        description={`${user?.organizationName ?? 'Pengurus ORMAWA/UKM Fasilkom Unsri'} · Periode TA 2026/2027`}
-        badge={<Badge variant="primary">Periode Pengajuan Dibuka</Badge>}
+        description={`${user?.organizationName ?? 'Pengurus ORMAWA Fasilkom Unsri'}, TA 2026/2027`}
         actions={
           <>
             <Button variant="outline" asChild>
@@ -143,7 +141,7 @@ export function OrmawaDashboard() {
       {(revisionItem || overdueLpj) && (
         <div className="grid gap-4 lg:grid-cols-2">
           {revisionItem && (
-            <div className="flex flex-col justify-between gap-3 rounded-[12px] border border-amber-300 bg-amber-50/80 p-4 sm:flex-row sm:items-center">
+            <div className="flex flex-col justify-between gap-3 rounded-xl bg-amber-50/90 p-4 sm:flex-row sm:items-center">
               <div className="flex items-start gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
                   <RotateCcw className="h-5 w-5" />
@@ -173,7 +171,7 @@ export function OrmawaDashboard() {
           )}
 
           {overdueLpj && (
-            <div className="flex flex-col justify-between gap-3 rounded-[12px] border border-red-200 bg-red-50/80 p-4 sm:flex-row sm:items-center">
+            <div className="flex flex-col justify-between gap-3 rounded-xl bg-red-50/90 p-4 sm:flex-row sm:items-center">
               <div className="flex items-start gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-100 text-red-700">
                   <AlertTriangle className="h-5 w-5" />
@@ -261,7 +259,7 @@ export function OrmawaDashboard() {
                 <Link
                   key={sub.id}
                   href={`/pengajuan/${sub.id}`}
-                  className="block rounded-[10px] border border-slate-200 p-4 transition-all hover:border-[#1E3A8A]/40 hover:bg-slate-50/70"
+                  className="block rounded-xl bg-slate-50/70 p-4 transition-colors hover:bg-slate-100/80"
                 >
                   <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                     <div className="min-w-0 space-y-1">
@@ -318,7 +316,7 @@ export function OrmawaDashboard() {
                 slots.slice(0, 4).map((slot) => (
                   <div
                     key={slot.id}
-                    className="rounded-[10px] border border-slate-200 bg-slate-50/70 p-3 text-xs"
+                    className="rounded-lg bg-slate-50 p-3 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-slate-900">{slot.venueName}</span>
@@ -337,17 +335,14 @@ export function OrmawaDashboard() {
             </CardContent>
           </Card>
 
-          <Card className="border-blue-200 bg-blue-50/60">
+          <Card className="border-transparent bg-slate-100/70 shadow-none">
             <CardContent className="p-5">
-              <div className="flex items-center gap-2 text-sm font-extrabold text-[#1E3A8A]">
-                <CheckCircle2 className="h-4 w-4" />
-                Checklist Sebelum Mengajukan
-              </div>
-              <ul className="mt-3 space-y-2 text-xs leading-relaxed text-slate-700">
-                <li>• Proposal dikemas dalam 1 berkas PDF (maks. 10 MB).</li>
-                <li>• Cek ketersediaan gedung di tab Jadwal agar tidak bentrok.</li>
-                <li>• Revisi maksimal 14 hari sebelum slot HOLD dilepas otomatis.</li>
-                <li>• LPJ &amp; SPJ wajib diunggah pasca-kegiatan langsung ke Dekanat.</li>
+              <p className="text-xs font-semibold text-slate-900">Catatan Pengajuan</p>
+              <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-slate-600">
+                <li>Proposal berformat PDF, maksimal 10 MB.</li>
+                <li>Cek jadwal gedung terlebih dahulu agar tidak bentrok.</li>
+                <li>Batas revisi 14 hari sebelum slot HOLD dilepas otomatis.</li>
+                <li>Unggah LPJ &amp; SPJ pasca-kegiatan langsung ke Dekanat.</li>
               </ul>
             </CardContent>
           </Card>

@@ -154,7 +154,7 @@ export default function OrmawaSubmissionsPage() {
           <Card className="hidden overflow-hidden md:block">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500">
+                <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-semibold text-slate-500">
                   <tr>
                     <th className="px-5 py-3.5">Kegiatan &amp; Kode</th>
                     <th className="px-4 py-3.5">Jadwal &amp; Gedung</th>

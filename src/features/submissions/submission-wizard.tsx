@@ -91,9 +91,9 @@ export function SubmissionWizard({
   });
   const [rundown, setRundown] = useState(
     initialSubmission?.rundown ?? [
-      { time: '14.00 – 14.30', activity: 'Registrasi & Pembukaan', pic: 'Divisi Acara' },
-      { time: '14.30 – 16.30', activity: 'Sesi Materi & Diskusi Panel', pic: 'Moderator' },
-      { time: '16.30 – 17.00', activity: 'Tanya Jawab & Penutupan', pic: 'MC' },
+      { time: '14.00 - 14.30', activity: 'Registrasi & Pembukaan', pic: 'Divisi Acara' },
+      { time: '14.30 - 16.30', activity: 'Sesi Materi & Diskusi Panel', pic: 'Moderator' },
+      { time: '16.30 - 17.00', activity: 'Tanya Jawab & Penutupan', pic: 'MC' },
     ],
   );
   const [uploadedDoc, setUploadedDoc] = useState<UploadedFileMeta | null>(null);
@@ -158,7 +158,7 @@ export function SubmissionWizard({
                   date,
                   startHour,
                   endHour,
-                  timeLabel: `${String(startHour).padStart(2, '0')}.00 – ${String(endHour).padStart(2, '0')}.00 WIB`,
+                  timeLabel: `${String(startHour).padStart(2, '0')}.00 - ${String(endHour).padStart(2, '0')}.00 WIB`,
                   status: s.slotType,
                   title: s.title,
                   organizationShort: s.organizationShort,
@@ -258,7 +258,7 @@ export function SubmissionWizard({
   };
 
   const addRundownRow = () => {
-    setRundown((prev) => [...prev, { time: '17.00 – 17.30', activity: '', pic: '' }]);
+    setRundown((prev) => [...prev, { time: '17.00 - 17.30', activity: '', pic: '' }]);
   };
 
   const removeRundownRow = (idx: number) => {
@@ -342,7 +342,7 @@ export function SubmissionWizard({
       if (res.status === 409 && data.code === 'SLOT_CONFLICT') {
         setServerConflict({
           venueName: data.conflict?.venueName ?? slot.venueName,
-          requestedTime: `${slot.date} · ${startTime}–${endTime} WIB`,
+          requestedTime: `${slot.date}, ${startTime} - ${endTime} WIB`,
           conflictTitle: data.conflict?.title ?? 'Kegiatan ORMAWA lain',
           conflictOrg: 'Terjadwal',
           conflictTime: data.conflict?.timeLabel ?? '',
@@ -466,7 +466,7 @@ export function SubmissionWizard({
       {step === 1 && (
         <Card>
           <CardHeader>
-            <CardTitle>Langkah 1 — Informasi Dasar Kegiatan</CardTitle>
+            <CardTitle>1. Informasi Dasar Kegiatan</CardTitle>
             <CardDescription>
               Lengkapi identitas kegiatan yang akan ditampilkan pada lembar pengesahan dan agenda
               kampus.
@@ -527,7 +527,7 @@ export function SubmissionWizard({
                     setEventMode(e.target.value as 'OFFLINE' | 'ONLINE' | 'HYBRID')
                   }
                 >
-                  <option value="OFFLINE">Luring (Offline — Menggunakan Gedung)</option>
+                  <option value="OFFLINE">Luring / Offline (Menggunakan Gedung)</option>
                   <option value="HYBRID">Hybrid (Gedung + Daring)</option>
                   <option value="ONLINE">Daring Penuh (Tanpa Gedung)</option>
                 </SelectField>
@@ -575,7 +575,7 @@ export function SubmissionWizard({
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Langkah 2 — Pilih Jadwal &amp; Slot Gedung Anti-Bentrok</CardTitle>
+              <CardTitle>2. Jadwal &amp; Slot Gedung</CardTitle>
               <CardDescription>
                 {eventMode === 'ONLINE'
                   ? 'Mode Daring penuh tidak memerlukan penguncian ruangan fisik. Tentukan tanggal dan jam pelaksanaan.'
@@ -656,7 +656,7 @@ export function SubmissionWizard({
                         prev.map((r, i) => (i === idx ? { ...r, time: e.target.value } : r)),
                       )
                     }
-                    placeholder="08.00 – 09.00"
+                    placeholder="08.00 - 09.00"
                   />
                   <Input
                     className="sm:col-span-5"
@@ -700,7 +700,7 @@ export function SubmissionWizard({
       {step === 3 && (
         <Card>
           <CardHeader>
-            <CardTitle>Langkah 3 — Unggah Berkas Proposal Kegiatan (PDF)</CardTitle>
+            <CardTitle>3. Unggah Proposal Kegiatan (PDF)</CardTitle>
             <CardDescription>
               Seluruh lampiran proposal (susunan panitia &amp; rencana anggaran) digabung dalam satu
               berkas PDF maksimal 10 MB.
@@ -760,7 +760,7 @@ export function SubmissionWizard({
       {step === 4 && (
         <Card>
           <CardHeader>
-            <CardTitle>Langkah 4 — Konfirmasi &amp; Kirim Pengajuan</CardTitle>
+            <CardTitle>4. Konfirmasi &amp; Kirim Pengajuan</CardTitle>
             <CardDescription>
               Periksa kembali seluruh data sebelum dikirim ke tahap penelaahan.
             </CardDescription>
@@ -789,8 +789,8 @@ export function SubmissionWizard({
                   <CalendarDays className="h-4 w-4" />
                   {slot.date} ·{' '}
                   {eventMode === 'ONLINE'
-                    ? `${onlineStart}–${onlineEnd} WIB`
-                    : `${String(slot.startHour).padStart(2, '0')}.00–${String(slot.endHour).padStart(2, '0')}.00 WIB`}
+                    ? `${onlineStart} - ${onlineEnd} WIB`
+                    : `${String(slot.startHour).padStart(2, '0')}.00 - ${String(slot.endHour).padStart(2, '0')}.00 WIB`}
                 </p>
                 <p className="text-xs text-slate-600">
                   {eventMode === 'ONLINE' ? 'Daring Penuh' : slot.venueName}
@@ -824,7 +824,7 @@ export function SubmissionWizard({
         </Card>
       )}
 
-      {/* Sticky Bottom Action Bar (aligned inside main container — fixes QA BUG-07!) */}
+      {/* Sticky Bottom Action Bar (aligned inside main container) */}
       <div className="sticky bottom-0 z-20 -mx-4 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">

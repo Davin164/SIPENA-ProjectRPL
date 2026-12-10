@@ -5,12 +5,10 @@ import {
   ArrowRight,
   Building2,
   CalendarDays,
-  CheckCircle2,
   FileCheck2,
   FileSpreadsheet,
   History,
   Loader2,
-  ShieldCheck,
   Stamp,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -145,13 +143,7 @@ export function DekanatDashboard() {
     <div className="space-y-6">
       <PageHeader
         title="Dashboard Dekanat Fasilkom"
-        description="Ringkasan eksekutif pemberkasan, pengesahan final, verifikasi LPJ/SPJ, dan okupansi gedung TA 2026/2027."
-        badge={
-          <Badge variant="primary">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Otoritas Pengesahan Final
-          </Badge>
-        }
+        description="Ringkasan pengajuan, pengesahan final, verifikasi LPJ/SPJ, dan okupansi gedung TA 2026/2027."
         actions={
           <>
             <Button variant="outline" asChild>
@@ -230,7 +222,7 @@ export function DekanatDashboard() {
               readyForAuth.map((sub) => (
                 <div
                   key={sub.id}
-                  className="rounded-[12px] border border-violet-200 bg-violet-50/40 p-4"
+                  className="rounded-xl bg-violet-50/60 p-4"
                 >
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div className="space-y-1.5">
@@ -240,10 +232,7 @@ export function DekanatDashboard() {
                         </span>
                         <Badge variant="primary">{sub.organizationShort}</Badge>
                         <Badge variant="success" className="text-[10px]">
-                          <CheckCircle2 className="h-3 w-3" /> Pembina ✓
-                        </Badge>
-                        <Badge variant="success" className="text-[10px]">
-                          <CheckCircle2 className="h-3 w-3" /> BEM ✓
+                          Pembina &amp; BEM selesai
                         </Badge>
                       </div>
                       <p className="text-base font-extrabold text-slate-900">{sub.title}</p>
@@ -283,7 +272,7 @@ export function DekanatDashboard() {
               </p>
             ) : (
               lpjQueue.map((sub) => (
-                <div key={sub.id} className="rounded-[12px] border border-sky-200 bg-sky-50/40 p-4">
+                <div key={sub.id} className="rounded-xl bg-sky-50/60 p-4">
                   <div className="flex items-center justify-between gap-2">
                     <Badge variant="primary">{sub.organizationShort}</Badge>
                     <StatusBadge status={sub.status} compact />

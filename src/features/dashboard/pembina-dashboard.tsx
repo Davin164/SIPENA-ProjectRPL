@@ -11,7 +11,6 @@ import {
   FileSignature,
   Loader2,
   RotateCcw,
-  ShieldCheck,
   Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -69,13 +68,7 @@ export function PembinaDashboard() {
     <div className="space-y-6">
       <PageHeader
         title="Dashboard Dosen Pembina"
-        description={`Penelaah Tahap 1 · ${user?.name ?? 'Dosen Pembina'}`}
-        badge={
-          <Badge variant="success">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Stempel QR Aktif
-          </Badge>
-        }
+        description={`Penelaah Tahap 1, ${user?.name ?? 'Dosen Pembina'}`}
         actions={
           <>
             <Button variant="outline" asChild>
@@ -154,7 +147,7 @@ export function PembinaDashboard() {
               waitingQueue.map((sub) => (
                 <div
                   key={sub.id}
-                  className="flex flex-col justify-between gap-4 rounded-[12px] border border-amber-200 bg-amber-50/30 p-4 sm:flex-row sm:items-center"
+                  className="flex flex-col justify-between gap-4 rounded-xl bg-amber-50/60 p-4 sm:flex-row sm:items-center"
                 >
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
@@ -192,7 +185,7 @@ export function PembinaDashboard() {
                     <Link
                       key={sub.id}
                       href={`/telaah/${sub.id}`}
-                      className="flex items-center justify-between gap-3 rounded-[10px] border border-slate-200 px-3.5 py-2.5 text-xs transition-colors hover:bg-slate-50"
+                      className="flex items-center justify-between gap-3 rounded-lg bg-slate-50/80 px-3.5 py-2.5 text-xs transition-colors hover:bg-slate-100/80"
                     >
                       <div className="min-w-0">
                         <p className="truncate font-bold text-slate-900">
@@ -223,7 +216,7 @@ export function PembinaDashboard() {
               </p>
             ) : (
               myOrgs.map((org) => (
-                <div key={org.id} className="rounded-[10px] border border-slate-200 p-3.5">
+                <div key={org.id} className="rounded-lg bg-slate-50/80 p-3.5">
                   <div className="flex items-center justify-between">
                     <Badge variant="primary">{org.shortName}</Badge>
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">

@@ -64,7 +64,7 @@ export function VenueSlotPicker({
     const occupied = findOccupyingSlot(venueId, hour);
     if (occupied) {
       setRequestedLabel(
-        `${String(hour).padStart(2, '0')}.00 – ${String(hour + 1).padStart(2, '0')}.00 WIB`,
+        `${String(hour).padStart(2, '0')}.00 - ${String(hour + 1).padStart(2, '0')}.00 WIB`,
       );
       setConflictSlot(occupied);
       return;
@@ -332,7 +332,7 @@ export function VenueSlotPicker({
                 <CalendarDays className="mx-1 inline h-3.5 w-3.5" />
                 {value.date} ·{' '}
                 <strong>
-                  {formatHour(value.startHour)} – {formatHour(value.endHour)} WIB
+                  {formatHour(value.startHour)} - {formatHour(value.endHour)} WIB
                 </strong>
               </p>
             </div>

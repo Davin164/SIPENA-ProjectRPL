@@ -5,13 +5,11 @@ import {
   ArrowRight,
   Building2,
   CalendarDays,
-  CheckCircle2,
   ClipboardCheck,
   Clock,
   FileSignature,
   Loader2,
   RotateCcw,
-  ShieldCheck,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { KpiCard } from '@/components/shared/kpi-card';
@@ -57,13 +55,7 @@ export function BemDashboard() {
     <div className="space-y-6">
       <PageHeader
         title="Dashboard BEM KM Fasilkom"
-        description="Penelaah Tahap 2 Lintas ORMAWA/UKM · Pastikan keselarasan agenda fakultas sebelum ke Dekanat."
-        badge={
-          <Badge variant="info">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            TTD Tahap 2 Aktif
-          </Badge>
-        }
+        description="Penelaah Tahap 2 lintas ORMAWA sebelum pengesahan Dekanat."
         actions={
           <>
             <Button variant="outline" asChild>
@@ -145,7 +137,7 @@ export function BemDashboard() {
               bemQueue.map((sub) => (
                 <div
                   key={sub.id}
-                  className="rounded-[12px] border border-sky-200 bg-sky-50/40 p-4"
+                  className="rounded-xl bg-sky-50/60 p-4"
                 >
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div className="space-y-1.5">
@@ -154,10 +146,7 @@ export function BemDashboard() {
                           {sub.code}
                         </span>
                         <Badge variant="primary">{sub.organizationShort}</Badge>
-                        <Badge variant="success">
-                          <CheckCircle2 className="h-3 w-3" />
-                          TTD Pembina ✓
-                        </Badge>
+                        <Badge variant="success">TTD Pembina</Badge>
                         <SlotStatusBadge status={sub.slotStatus} />
                       </div>
                       <p className="text-base font-extrabold text-slate-900">{sub.title}</p>
@@ -195,7 +184,7 @@ export function BemDashboard() {
                     <Link
                       key={sub.id}
                       href={`/telaah/${sub.id}`}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-amber-200 bg-amber-50/40 p-3.5 text-xs transition-colors hover:bg-amber-50"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50/60 p-3.5 text-xs transition-colors hover:bg-amber-50"
                     >
                       <div>
                         <p className="font-bold text-slate-900">
@@ -232,7 +221,7 @@ export function BemDashboard() {
                 <Link
                   key={sub.id}
                   href={`/telaah/${sub.id}`}
-                  className="block rounded-[10px] border border-slate-200 p-3 transition-colors hover:bg-slate-50"
+                  className="block rounded-lg bg-slate-50/80 p-3 transition-colors hover:bg-slate-100/80"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[11px] font-bold text-[#1E3A8A]">
