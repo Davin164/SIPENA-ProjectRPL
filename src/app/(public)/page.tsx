@@ -238,21 +238,22 @@ export default function LandingPage() {
             onMouseLeave={() => setSpotlightPaused(false)}
           >
             {loadingEvents || !activeSpotlight ? (
-              <div className="grid gap-3 rounded-2xl bg-slate-50 p-3 sm:grid-cols-12">
-                <div className="aspect-[4/5] animate-pulse rounded-xl bg-slate-200/80 sm:col-span-5" />
-                <div className="space-y-2.5 sm:col-span-7">
+              <div className="grid items-stretch gap-3 rounded-2xl bg-slate-50 p-3 sm:grid-cols-[236px_1fr]">
+                <div className="aspect-[3/4] animate-pulse rounded-xl bg-slate-200/80" />
+                <div className="space-y-2.5">
                   <div className="h-16 animate-pulse rounded-xl bg-slate-200/70" />
                   <div className="h-16 animate-pulse rounded-xl bg-slate-200/50" />
                   <div className="h-16 animate-pulse rounded-xl bg-slate-200/40" />
+                  <div className="h-16 animate-pulse rounded-xl bg-slate-200/30" />
                 </div>
               </div>
             ) : (
-              <div className="grid gap-3 rounded-2xl bg-slate-50/90 p-3 ring-1 ring-slate-200/60 sm:grid-cols-12">
-                {/* Featured Poster Preview */}
+              <div className="grid items-stretch gap-3 rounded-2xl bg-slate-50/90 p-3 ring-1 ring-slate-200/60 sm:grid-cols-[236px_1fr]">
+                {/* Featured Poster Preview (exact 3:4 ratio matching 864x1152 posters) */}
                 <button
                   type="button"
                   onClick={() => setSelectedEvent(activeSpotlight)}
-                  className="group relative flex aspect-[4/5] w-full flex-col justify-between overflow-hidden rounded-xl bg-slate-900 text-left shadow-sm sm:col-span-5"
+                  className="group relative flex aspect-[3/4] w-full flex-col justify-between overflow-hidden rounded-xl bg-slate-900 text-left shadow-sm"
                 >
                   <img
                     key={activeSpotlight.id}
@@ -289,7 +290,7 @@ export default function LandingPage() {
                 </button>
 
                 {/* Interactive Highlight Selector */}
-                <div className="flex flex-col justify-between gap-2 sm:col-span-7">
+                <div className="flex min-w-0 flex-col justify-between gap-2">
                   <div className="flex items-center justify-between px-1">
                     <p className="text-xs font-semibold text-slate-700">Sorotan Agenda Kampus</p>
                     <span className="text-[11px] text-slate-400">
@@ -498,7 +499,7 @@ export default function LandingPage() {
                     onClick={() => setSelectedEvent(ev)}
                     className="group flex h-full w-full items-start gap-3.5 rounded-xl bg-white p-4 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-slate-200/60 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:ring-slate-300/90"
                   >
-                    <div className="relative h-24 w-[70px] shrink-0 overflow-hidden rounded-lg bg-slate-900">
+                    <div className="relative h-24 w-[72px] shrink-0 overflow-hidden rounded-lg bg-slate-900">
                       <img
                         src={ev.posterUrl}
                         alt={`Poster ${ev.title}`}
