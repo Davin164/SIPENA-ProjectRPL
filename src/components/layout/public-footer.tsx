@@ -3,18 +3,18 @@ import { FileCheck2 } from 'lucide-react';
 
 export function PublicFooter() {
   return (
-    <footer className="border-t border-slate-200 bg-white">
+    <footer className="border-t border-slate-200/60 bg-white">
       <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 px-4 py-8 sm:px-6 md:flex-row md:items-center">
         <div className="flex items-start gap-3">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#1E3A8A] text-white">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1E3A8A] text-white">
             <FileCheck2 className="h-4 w-4" />
           </div>
           <div className="text-xs text-slate-500">
-            <p className="font-bold text-slate-900">
-              SiPENA — Fakultas Ilmu Komputer Universitas Sriwijaya
+            <p className="font-semibold text-slate-900">
+              SiPENA, Fakultas Ilmu Komputer Universitas Sriwijaya
             </p>
             <p className="mt-0.5">
-              Kampus Palembang (Bukit) &amp; Indralaya · Tahun Akademik 2026/2027
+              Kampus Palembang (Bukit) &amp; Indralaya, TA 2026/2027
             </p>
           </div>
         </div>

@@ -163,7 +163,7 @@ export default function VerifySignatureDetailPage() {
       </div>
 
       {/* Verified Banner */}
-      <div className="rounded-[16px] border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-emerald-50/50 p-6 shadow-sm">
+      <div className="rounded-xl bg-emerald-50/70 p-6">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div className="flex items-start gap-4">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow">
@@ -339,8 +339,8 @@ export default function VerifySignatureDetailPage() {
                   <div className="flex items-start gap-3">
                     <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
                     <div>
-                      <p className="text-sm font-extrabold text-emerald-900">
-                        Dokumen ASLI — Hash Cocok 100%
+                      <p className="text-sm font-bold text-emerald-900">
+                        Dokumen Asli (Hash Cocok 100%)
                       </p>
                       <p className="mt-1 text-xs text-emerald-800">
                         Berkas <span className="font-semibold">{uploadedName}</span> identik dengan
@@ -356,8 +356,8 @@ export default function VerifySignatureDetailPage() {
                   <div className="flex items-start gap-3">
                     <FileWarning className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
                     <div>
-                      <p className="text-sm font-extrabold text-red-900">
-                        Peringatan — Hash Tidak Cocok!
+                      <p className="text-sm font-bold text-red-900">
+                        Peringatan: Hash Tidak Cocok
                       </p>
                       <p className="mt-1 text-xs text-red-800">
                         Berkas <span className="font-semibold">{uploadedName}</span> memiliki sidik

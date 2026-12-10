@@ -6,7 +6,6 @@ import { AlertCircle, Eye, EyeOff, Loader2, LogIn } from 'lucide-react';
 import { Suspense, useState } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/providers/auth-provider';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
@@ -60,14 +59,11 @@ function LoginFormContent() {
   };
 
   return (
-    <Card className="shadow-md">
+    <Card className="shadow-sm">
       <CardHeader>
-        <Badge variant="primary" className="w-fit">
-          Portal Autentikasi SiPENA
-        </Badge>
-        <CardTitle className="pt-1 text-2xl font-extrabold">Masuk ke Akun Anda</CardTitle>
+        <CardTitle className="text-2xl font-bold">Masuk ke SiPENA</CardTitle>
         <CardDescription>
-          Gunakan email resmi pengurus ORMAWA/UKM, Dosen Pembina, BEM, atau Dekanat Fasilkom Unsri.
+          Gunakan email resmi pengurus ORMAWA, Dosen Pembina, BEM, atau Dekanat Fasilkom Unsri.
         </CardDescription>
       </CardHeader>
 
@@ -139,11 +135,10 @@ function LoginFormContent() {
           </Button>
         </form>
 
-        <div className="mt-5 rounded-[10px] border border-slate-200 bg-slate-50 px-3.5 py-3 text-center text-xs leading-relaxed text-slate-600">
-          <strong className="text-slate-800">Akses Internal Tertutup</strong> — Akun pengurus
-          ORMAWA/UKM (maks. <strong>5 akun per organisasi/periode</strong>) diterbitkan dan dirotasi
-          setiap tahun oleh <strong>Superadmin Kampus (Dekanat Fasilkom Unsri)</strong>.
-        </div>
+        <p className="mt-5 text-center text-xs leading-relaxed text-slate-500">
+          Akun pengurus ORMAWA (maks. 5 akun per organisasi) dikelola dan dirotasi setiap periode
+          oleh Dekanat Fasilkom Unsri.
+        </p>
       </CardContent>
     </Card>
   );
